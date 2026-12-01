@@ -3,6 +3,7 @@
 mod cli;
 mod config;
 mod config_file;
+mod listener;
 mod logging;
 
 use std::process::ExitCode;
@@ -12,14 +13,16 @@ use clap::Parser;
 use crate::cli::Cli;
 use crate::config::Config;
 
-/// Exit code for an error during startup, e.g. the log file cannot be opened.
+/// Exit code for an error during startup, e.g. the log file cannot be opened
+/// or a port cannot be bound.
 const EXIT_STARTUP_ERROR: u8 = 1;
 
 /// Exit code for an invalid configuration. Matches the code clap uses for
 /// invalid command-line arguments.
 const EXIT_INVALID_CONFIG: u8 = 2;
 
-fn main() -> ExitCode {
+#[tokio::main]
+async fn main() -> ExitCode {
     let cli = Cli::parse();
     // Errors before the logger is set up go directly to stderr.
     let config = match Config::load(cli) {
@@ -39,6 +42,13 @@ fn main() -> ExitCode {
     };
 
     tracing::info!("starting honeyporter {}", env!("CARGO_PKG_VERSION"));
-    // Listeners are started here once implemented (#6).
+    let listeners = match listener::bind_all(&config.ports).await {
+        Ok(listeners) => listeners,
+        Err(err) => {
+            tracing::error!("{err}");
+            return ExitCode::from(EXIT_STARTUP_ERROR);
+        }
+    };
+    listener::run(listeners).await;
     ExitCode::SUCCESS
 }
