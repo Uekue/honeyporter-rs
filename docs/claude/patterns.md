@@ -35,6 +35,13 @@ Code patterns established so far come from #3 (CLI and configuration). Extend th
 - `logging::init` returns a `WorkerGuard` that `main` keeps until exit (flushes the queue on drop; the guard waits at most about 1.1 s).
 - Reference: `src/logging.rs` `init`, `subscriber`, `LineFormat`, `LineVisitor`.
 
+## Async and networking
+- Rule: `tokio` multi-thread runtime via `#[tokio::main]` in `src/main.rs`; one task per listener (`JoinSet` in `listener::run`). No other runtime, no blocking I/O in tasks except logging (intentional backpressure).
+- Connection handling order is fixed: accept → `log_connection(peer, local)` → drop the stream. Logging happens before closing, so the log line exists once the peer sees the close; never read from or write to the stream (FR-2).
+- `local` is `stream.local_addr()` (the real destination IP, not `0.0.0.0`), falling back to the listener address; the connection is logged in every case.
+- Accept errors: `warn!` and a short pause (`ACCEPT_ERROR_PAUSE`) to avoid a busy loop; refined in #10.
+- Reference: `src/listener.rs` `serve`, `run`, `bind_all`.
+
 ## Changelog
 - Rule: maintain `CHANGELOG.md` in Keep a Changelog 1.0.0 format; new entries go under `## [unreleased]`.
 - Categories: only `### Added`, `### Changed`, `### Fixed`, `### Removed` (decided by user; `Deprecated` and `Security` from Keep a Changelog are not used). Not yet documented for external contributors (see Q12).
@@ -59,7 +66,7 @@ Derived from `CONTRIBUTING.md` and branch/commit history of issue #1 (`e852151`.
 - File tests use a small `TempFile` helper (unique path in `std::env::temp_dir()`, removed on drop) and `load_from` with an explicit default path. Reference: `src/config_file.rs` `tests`.
 - fail2ban compatibility is tested with `banned_host(line)`, which mimics the planned filter anchored directly after the timestamp. Reference: `src/logging.rs` `tests`.
 - Logging tests: `capture(level, seconds, || ...)` runs code under a scoped subscriber with an in-memory `Buffer` and a fixed `Clock`, then compares exact lines. Backpressure test uses a `GatedWriter` that blocks until opened. Reference: `src/logging.rs` `tests`.
-- Network tests (from #6 on) bind to `127.0.0.1:0` and read the assigned port, never fixed or privileged ports.
+- Network tests bind to `127.0.0.1:0` (or `bind_all(&[0])`) and read the assigned port, never fixed or privileged ports. They use `#[tokio::test]` (current-thread runtime, so spawned tasks see the scoped subscriber), `logging::test_support::test_subscriber` with `tracing::subscriber::set_default`, and a blocking `std::net::TcpStream` client inside `spawn_blocking` with a read timeout. Reference: `src/listener.rs` `tests`.
 
 ## Git conventions
 - Commit messages: imperative, capitalized summary, no trailing period. On an issue-related branch the `#<issue> ` prefix is mandatory (decided by user). Examples:
