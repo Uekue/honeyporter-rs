@@ -5,11 +5,7 @@ Answered questions are removed; their numbers are not reused.
 - Q1 answered: knowledge base is versioned, see `CLAUDE.md` "Knowledge base".
 - Q2 answered: `Cargo.lock` is versioned, see `CLAUDE.md` "Don'ts and pitfalls".
 - Q3 answered: maintainer branches `M<milestone>/#<issue>_<topic>`, external contributors `feature/<name>`, see `docs/claude/patterns.md` "Git conventions".
-
-### Q4: Is the `#<issue>` prefix in commit messages mandatory?
-- Context: all commits since `e852151` use it; the example in `CONTRIBUTING.md` ("Commit Guidelines") does not.
-- Assumption: mandatory for work on issues.
-- Impact: commit message format.
+- Q4 answered: `#<issue>` commit prefix is mandatory on issue-related branches, see `docs/claude/patterns.md` "Git conventions".
 
 ### Q5: How should the port set (and other settings) be configured?
 - Context: `README.md` promises "a configurable set of Ports"; its `## Configuration` section is empty.

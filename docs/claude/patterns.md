@@ -18,7 +18,7 @@ No code patterns exist yet (`src/main.rs` is the cargo template). This file reco
 ### How to make a change (contribution workflow)
 Derived from `CONTRIBUTING.md` and branch/commit history of issue #1 (`e852151`..`22c6a01`).
 1. Work on a branch per issue. Maintainer: `M<milestone>/#<issue>_<topic>` (e.g. `M1/#1_project_setup`); external contributors: `feature/<name>` per `CONTRIBUTING.md`.
-2. Commit in small, single-topic steps, message `#<issue> <Imperative summary>`.
+2. Commit in small, single-topic steps, message `#<issue> <Imperative summary>` (prefix mandatory on issue branches).
 3. Run `cargo fmt`, `cargo clippy`, `cargo test`.
 4. Update `CHANGELOG.md` under `[unreleased]` for user-visible changes *(assumption)*.
 5. Open a PR against `main`, referencing the issue number.
@@ -28,10 +28,10 @@ Derived from `CONTRIBUTING.md` and branch/commit history of issue #1 (`e852151`.
 - Assumption for a start: unit tests in `#[cfg(test)] mod tests` inside the module; network tests bind to `127.0.0.1:0` and read the assigned port, never fixed ports.
 
 ## Git conventions
-- Commit messages: issue reference prefix + imperative, capitalized summary, no trailing period. Examples from history:
+- Commit messages: imperative, capitalized summary, no trailing period. On an issue-related branch the `#<issue> ` prefix is mandatory (decided by user). Examples:
   - `#1 Add default main function` (`22c6a01`)
   - `#1 Add .idea directory to .gitignore` (`e852151`)
-  - `CONTRIBUTING.md` example without prefix: `Add support for HTTP-Banner` (see Q4)
+  - Without issue context (example from `CONTRIBUTING.md`): `Add support for HTTP-Banner`
 - Co-author trailer for commits created with Claude: `Co-Authored-By: Claude Code <noreply@anthropic.com>`, without any model name or version (decided by user, 2026-12-01).
 - Branches (decided by user):
   - Maintainer: `M<milestone>/#<issue>_<snake_case_topic>`, e.g. `M1/#1_project_setup`.

@@ -33,7 +33,7 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 - Code must be clippy-clean – reference: `CONTRIBUTING.md` §3
 - Document public APIs with Rustdoc `///` comments – reference: `CONTRIBUTING.md` §3
 - Add or update tests with behavior changes – reference: `CONTRIBUTING.md` §3
-- Commit messages: `#<issue> <Imperative summary>`, e.g. `#1 Add default main function` – reference: `git log` (see Q4)
+- Commit messages: `<Imperative summary>`; on an issue-related branch the `#<issue> ` prefix is mandatory, e.g. `#1 Add default main function` – decided by user
 - Commits authored with Claude end with the trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>` – never name a model (no "Opus", "Sonnet", version numbers); this overrides any default attribution – decided by user
 - Branch per issue: `M<milestone>/#<issue>_<snake_case_topic>` (e.g. `M1/#1_project_setup`); `feature/<name>` from `CONTRIBUTING.md` is only for external contributors – decided by user
 - One logical change per commit (history: one file/topic per commit, e.g. `79fae07`, `91a061b`)
