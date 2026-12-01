@@ -9,5 +9,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 - Basic project setup
 - Command-line options `--port`, `--continue-on-bind-error`, `--halt-on-bind-error`, `--log-file`, `--config` and `-v`/`-q` for the log level; invalid port lists (empty, port `0`, duplicates) abort with exit code 2 (#3)
+- Shared log for connection events and operational messages with `tracing`: one line per event, connection events labelled `CONN` and always logged, control characters escaped; lines are never dropped under load (#17)
 
 [unreleased]: https://github.com/Uekue/honeyporter-rs/tree/main
