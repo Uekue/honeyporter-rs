@@ -42,7 +42,7 @@ async fn main() -> ExitCode {
     };
 
     tracing::info!("starting honeyporter {}", env!("CARGO_PKG_VERSION"));
-    let listeners = match listener::bind_all(&config.ports).await {
+    let listeners = match listener::bind_all(&config.ports, config.continue_on_bind_error).await {
         Ok(listeners) => listeners,
         Err(err) => {
             tracing::error!("{err}");
