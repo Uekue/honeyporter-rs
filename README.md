@@ -114,6 +114,7 @@ How the configuration file is found:
 
 - **Without `--config`**, honeyporter reads `/etc/honeyporter/honeyporter.toml` if it exists. If it does not exist, only the command-line arguments are used.
 - **With `--config <PATH>`**, honeyporter reads the given file. If it does not exist or cannot be read, honeyporter exits with an error.
+- Relative paths (e.g. `log_file`) are resolved against the working directory of honeyporter, not against the location of the configuration file. Under systemd the working directory is `/`, so use absolute paths.
 - Unknown keys, invalid values (e.g. a misspelled `log_level`), invalid ports or an empty port list are errors: honeyporter exits with code `2` and a message that names the file and the position of the problem.
 
 The default path can be changed at build time with the environment variable `HONEYPORTER_DEFAULT_CONFIG`:
