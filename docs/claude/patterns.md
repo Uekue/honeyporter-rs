@@ -21,9 +21,16 @@ Code patterns established so far come from #3 (CLI and configuration). Extend th
 
 ## Error handling and exit codes
 - Rule: error types are hand-written enums implementing `Display` + `std::error::Error` (no `thiserror`/`anyhow` so far). Messages are lowercase, name the offending value and, where useful, the option to fix it.
-- `main` prints errors as `error: <message>` on stderr and returns an `ExitCode`. Invalid configuration exits with code 2 (`EXIT_INVALID_CONFIG`), the same code clap uses for invalid arguments.
+- `main` prints errors as `error: <message>` on stderr and returns an `ExitCode`. Invalid configuration exits with code 2 (`EXIT_INVALID_CONFIG`), the same code clap uses for invalid arguments; other startup errors exit with code 1 (`EXIT_STARTUP_ERROR`, FR-18 proposed).
 - Do not add `#[expect(dead_code)]` for fields that will be used by later issues: derived `PartialEq`/clap code already counts as a read, so the expectation is unfulfilled and fails clippy.
 - Reference: `src/config.rs` `ConfigError`, `src/main.rs` `main`.
+
+## Logging
+- Rule: use `tracing` macros (`error!`, `warn!`, `info!`, `debug!`, `trace!`) for operational messages; plain message text, extra values as fields after it (`warn!(port = 23_u16, "cannot bind")` → `WARN cannot bind port=23`).
+- Connection events: `tracing::error!(target: CONN_TARGET, src_ip = %ip, src_port = port, ...)` without message text; the formatter prints `CONN` instead of the level.
+- The line format is produced by `LineFormat` (own `FormatEvent`), not by `tracing-subscriber`'s default format; fields are printed in declaration order, control characters are escaped.
+- `logging::init` returns a `WorkerGuard` that `main` keeps until exit (flushes the queue on drop; the guard waits at most about 1.1 s).
+- Reference: `src/logging.rs` `init`, `subscriber`, `LineFormat`, `LineVisitor`.
 
 ## Changelog
 - Rule: maintain `CHANGELOG.md` in Keep a Changelog 1.0.0 format; new entries go under `## [unreleased]`.
@@ -46,6 +53,7 @@ Derived from `CONTRIBUTING.md` and branch/commit history of issue #1 (`e852151`.
 - Unit tests live in `#[cfg(test)] mod tests` at the end of each module; test names describe the behavior (`rejects_duplicate_ports`).
 - CLI tests: `Cli::try_parse_from(...)` with a small `parse` helper, `Cli::command().debug_assert()` to validate the definition. Reference: `src/cli.rs` `tests`.
 - Validation tests compare against the exact `ConfigError` variant. Reference: `src/config.rs` `tests`.
+- Logging tests: `capture(level, seconds, || ...)` runs code under a scoped subscriber with an in-memory `Buffer` and a fixed `Clock`, then compares exact lines. Backpressure test uses a `GatedWriter` that blocks until opened. Reference: `src/logging.rs` `tests`.
 - Network tests (from #6 on) bind to `127.0.0.1:0` and read the assigned port, never fixed or privileged ports.
 
 ## Git conventions

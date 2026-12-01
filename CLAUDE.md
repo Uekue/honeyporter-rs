@@ -3,12 +3,12 @@
 
 Simple TCP honeypot written in Rust (crate/binary name `honeyporter`). It accepts TCP connections on a configurable set of ports, closes them immediately and logs every connection, so that hostile hosts can be banned with `fail2ban` (source: `README.md`, `Cargo.toml` `description`).
 
-**Project state:** early implementation of milestone M1 (GitHub milestone `M1 - Basic Functionality`, issues #3–#16). CLI parsing and configuration validation exist (#3); listeners, logging and packaging follow. Requirements and design decisions are tracked in `docs/requirements.md` (status per requirement: Confirmed / Proposed / Open). Implement only Confirmed requirements without asking; for Proposed/Open ones, ask or record the decision there.
+**Project state:** early implementation of milestone M1 (GitHub milestone `M1 - Basic Functionality`, issues #3–#17). Done: CLI and configuration validation (#3), shared logging with `tracing` (#17). Next: config file (#4), listeners (#5, #6) and the rest of M1.
 
 ## Stack
 - Rust, edition 2024, MSRV 1.85 (`Cargo.toml` `rust-version`). Do not use language/std features newer than 1.85. No `rust-toolchain.toml`.
 - Single binary crate, no library target, no workspace.
-- Dependencies: `clap` (derive) for the CLI. Decided for later issues: `tokio` (NFR-5), `serde` + `toml` (config file). Check the `rust-version` of new crates (and their dependencies) against the MSRV.
+- Dependencies: `clap` (derive) for the CLI; `tracing`, `tracing-subscriber` (`fmt`, `std`, `registry` only), `tracing-appender` and `time` (`formatting`) for logging. Decided for later issues: `tokio` (NFR-5), `serde` + `toml` (config file). Check the `rust-version` of new crates (and their dependencies) against the MSRV.
 - Dual license `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`).
 - IDE in use: RustRover (`.idea/` is git-ignored).
 
@@ -28,7 +28,8 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 ## Directory map
 - `src/main.rs` – entry point: parse CLI, build `Config`, map errors to exit codes
 - `src/cli.rs` – `clap` derive definition (`Cli`); the struct doc comment is the `--help` text
-- `src/config.rs` – validated runtime configuration (`Config`, `LogTarget`, `ConfigError`)
+- `src/config.rs` – validated runtime configuration (`Config`, `LogTarget`, `LogLevel`, `ConfigError`)
+- `src/logging.rs` – shared log: line formatter (`LineFormat`), level filter with `CONN` exception, non-blocking writer with backpressure; `CONN_TARGET`
 - `CHANGELOG.md` – Keep a Changelog format, `[unreleased]` section, categories `Added`/`Changed`/`Fixed`/`Removed` only
 - `CONTRIBUTING.md` – contributor workflow (fork, branch, fmt, clippy, test, PR against `main`)
 
@@ -47,7 +48,9 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 
 ## Don'ts and pitfalls
 - Never write code or text that implies the honeypot completes more than a TCP accept + close (no banners, no payload handling) unless an issue asks for it – the purpose is logging connections for `fail2ban`.
-- Log output is consumed by `fail2ban` regexes: the log line format (`docs/requirements.md` FR-5) is a stable interface. Only append new fields at the end; never rename, reorder or remove fields.
+- Log output is consumed by `fail2ban` regexes: the `CONN` line format (`docs/requirements.md` FR-5, FR-17) is a stable interface. Only append new fields at the end; never rename, reorder or remove fields.
+- Connection events must always reach the log: emit them only via `CONN_TARGET` at level `ERROR`, never filter or relabel this target, never enable `tracing`'s `max_level_off`/`release_max_level_off` features. Only `CONN_TARGET` events may carry the `CONN` label.
+- Do not use `println!`/`eprintln!` for messages once the logger is running; use `tracing` macros. `eprintln!` is only for errors before `logging::init` and inside the log writer itself.
 - Binding ports < 1024 needs root or `CAP_NET_BIND_SERVICE` on Linux; the systemd unit uses `DynamicUser=yes` plus `AmbientCapabilities=CAP_NET_BIND_SERVICE` (`docs/requirements.md` NFR-3). Tests must never need privileged ports.
 - Tests must not bind fixed well-known ports; use port `0` (OS-assigned) in tests to avoid conflicts (Assumption, no tests exist yet).
 - `Cargo.lock` is versioned (binary crate, decided by user); always commit it together with the `Cargo.toml` change that modifies it.
