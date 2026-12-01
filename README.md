@@ -22,8 +22,8 @@ honeyporter does not ban anyone itself. Banning is left to `fail2ban`.
 ## Features (M1)
 
 - Listens on any number of TCP ports (IPv4, all local addresses)
-- One stable, `fail2ban`-friendly log line per connection
-- Logs to stdout (e.g. for journald) or to a log file
+- One stable, `fail2ban`-friendly log line per connection, labelled `CONN` and always logged
+- One shared log for connections and operational messages, to stdout (e.g. for journald) or to a log file
 - Log file works with `logrotate` (append mode, reopen on `SIGHUP`)
 - Log lines are never dropped: under heavy load, honeyporter accepts new connections more slowly instead of losing log entries
 - Configuration via command-line arguments and an optional TOML file
@@ -132,22 +132,38 @@ If the configuration file sets `continue_on_bind_error = true`, `--halt-on-bind-
 
 ## Log format
 
-Every accepted connection produces exactly one line:
+honeyporter writes one shared log for connections and operational messages. Every entry is exactly one line:
 
 ```
-2026-12-01T10:15:03Z connection src_ip=192.168.1.50 src_port=51234 dst_ip=192.168.1.10 dst_port=23
+<timestamp> <LABEL> [<message>] [<key>=<value> ...]
 ```
+
+```
+2026-12-01T10:14:59Z INFO listening on 0.0.0.0:23
+2026-12-01T10:15:00Z WARN skipping port 2323: address already in use
+2026-12-01T10:15:03Z CONN src_ip=192.168.1.50 src_port=51234 dst_ip=192.168.1.10 dst_port=23
+```
+
+The timestamp is RFC 3339 in UTC with second precision. The label is either a log level (`ERROR`, `WARN`, `INFO`, `DEBUG`, `TRACE`) or `CONN`.
+
+### Connection events
+
+Every accepted connection produces one line with the label `CONN`:
 
 | Field | Meaning |
 |---|---|
-| timestamp | Time of the connection, RFC 3339, UTC |
-| `connection` | Event name |
 | `src_ip`, `src_port` | Address and port of the connecting host |
 | `dst_ip`, `dst_port` | Local address and port the connection was accepted on |
 
-The format is a stable interface for `fail2ban` filters. Future versions will only append new fields at the end of the line; existing fields will not be renamed, reordered or removed.
+- `CONN` lines are always logged, independent of `-v`/`-q` or `log_level`.
+- Only connection events are labelled `CONN`. Operational messages never are, even if they contain an IP address.
+- Line breaks and other control characters in messages are escaped, so a single entry can never span several lines.
 
-Warnings and errors (e.g. bind errors, log write errors) are written to stderr, never into the connection log.
+The `CONN` line format is a stable interface for `fail2ban` filters. Future versions will only append new fields at the end of the line; existing fields will not be renamed, reordered or removed.
+
+### Startup errors
+
+Errors that occur before the log is set up (invalid configuration, log file cannot be opened) are printed to stderr. honeyporter then exits with code `2` (invalid configuration) or `1` (other startup errors).
 
 ### Log file and log rotation
 
@@ -195,7 +211,7 @@ Example filter and jail configurations will be shipped in [`contrib/fail2ban/`](
 ```ini
 # filter.d/honeyporter.conf
 [Definition]
-failregex = connection src_ip=<HOST> src_port=\d+
+failregex = CONN src_ip=<HOST> 
 ```
 
 ```ini
