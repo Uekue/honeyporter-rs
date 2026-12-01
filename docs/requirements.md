@@ -1,0 +1,104 @@
+# honeyporter-rs – Requirements
+
+Status: **M1 scope agreed.** Remaining open items: OPS-2c (fail2ban file location), OPS-5 (CI).
+
+## Status legend
+- **Confirmed** – agreed by the maintainer or stated in `README.md` / `Cargo.toml`
+- **Proposed** – suggestion, not yet agreed
+- **Open** – needs a decision
+
+## 1. Purpose and context
+
+honeyporter is a lightweight TCP honeypot. It listens on a configurable set of ports where no real service runs. Any host that opens a connection to one of these ports is considered hostile. honeyporter accepts the connection, closes it immediately and logs it. `fail2ban` reads the log and bans the source address.
+
+honeyporter itself does **not** ban anyone. Banning is delegated to `fail2ban`.
+
+```
+attacker ──TCP handshake──▶ honeyporter (port N) ──log line──▶ fail2ban ──▶ firewall ban
+                               └── close immediately
+```
+
+## 2. Milestones
+
+| Milestone | Goal | Status |
+|---|---|---|
+| M1 | Minimal honeypot usable with `fail2ban` and installable as a Debian package: listen, accept, close, log (stdout or logrotate-safe file); CLI + TOML config; example `fail2ban` and systemd configuration; Debian packaging; first release `0.1.0` on GitHub and crates.io. | Confirmed |
+| M2+ | Port ranges (FR-8), IPv6 and configurable bind addresses (FR-9), further items to be defined. | Confirmed |
+
+Issues assigned to M1 so far: #1 project setup.
+
+## 3. Functional requirements
+
+### 3.1 Listening and connection handling
+
+| ID | Requirement | Milestone | Status |
+|---|---|---|---|
+| FR-1 | Listen for TCP connections on a configurable set of ports. | M1 | Confirmed |
+| FR-1a | In M1, honeyporter listens on all IPv4 addresses (`0.0.0.0`); bind addresses are not configurable yet (see FR-9). | M1 | Confirmed |
+| FR-2 | Accept each incoming connection and close it immediately, without sending or reading any payload. | M1 | Confirmed |
+| FR-8 | Support port ranges in addition to single ports (e.g. `2000-2010`). | M2+ | Confirmed |
+| FR-9 | Listen on IPv4 and IPv6; configurable bind address(es). | M2+ | Confirmed |
+| FR-10 | Shut down gracefully on `SIGINT` / `SIGTERM`. | M1 | Confirmed |
+| FR-11 | If a configured port cannot be bound at startup (in use, no permission), honeyporter aborts with a clear error message and a non-zero exit code (default). The boolean setting `--continue-on-bind-error` (CLI flag) / `continue_on_bind_error` (config file, default `false`) switches to "continue" mode: the port is skipped and a warning is logged. | M1 | Confirmed |
+| FR-11a | In "continue" mode, honeyporter still aborts if *no* port could be bound. | M1 | Confirmed |
+| FR-12 | Only completed TCP handshakes (userspace `accept`) are detected; half-open SYN scans are not. | M1 | Confirmed |
+
+### 3.2 Logging
+
+| ID | Requirement | Milestone | Status |
+|---|---|---|---|
+| FR-3 | Log every accepted connection, one line per connection. | M1 | Confirmed |
+| FR-4 | Each log line contains: timestamp, source IP (`src_ip`), source port (`src_port`), destination IP (`dst_ip`, the local address the connection was accepted on), destination port (`dst_port`). | M1 | Confirmed |
+| FR-5 | Log line format: RFC 3339 UTC timestamp, event name, then `key=value` pairs. New fields are only ever appended at the end, so existing `fail2ban` filters keep working. Example: `2026-12-01T10:15:03Z connection src_ip=192.168.1.50 src_port=51234 dst_ip=192.168.1.10 dst_port=23` | M1 | Confirmed |
+| FR-6 | Ship an example `fail2ban` filter and jail configuration in the repository. | M1 | Confirmed |
+| FR-13 | Connection log goes to stdout by default. Optionally a log file can be configured instead. | M1 | Confirmed |
+| FR-14 | Log rotation (e.g. `logrotate`) of the log file during operation must neither crash nor impair the service: no lost listeners, no blocked accept loops, no unbounded memory growth. After rotation, new entries go to the new file. | M1 | Confirmed |
+| FR-14a | Rotation mechanism: open the log file in append mode (safe with `copytruncate`) and reopen it on `SIGHUP` (for `create` mode with a `postrotate` signal). Ship an example `logrotate` config. | M1 | Confirmed |
+| FR-16 | Log lines are never dropped. Lines are passed to the log writer through a bounded queue; if the writer cannot keep up, the accept tasks are throttled (backpressure) until the queue has room. Rationale: a connection that is not accepted is no loss, since an attacker will likely retry later; a lost log line means a missed ban. This keeps memory bounded (NFR-2) without violating FR-3. | M1 | Confirmed |
+| FR-15 | Errors while writing the log (disk full, file removed, permission lost) never terminate the service or stop accepting connections; they are reported on stderr and writing is retried (e.g. reopen on next entry). | M1 | Confirmed |
+
+### 3.3 Configuration
+
+| ID | Requirement | Milestone | Status |
+|---|---|---|---|
+| FR-7 | Configuration via CLI arguments and an optional config file. CLI arguments override values from the file. | M1 | Confirmed |
+| FR-7a | Config file format: TOML. | M1 | Confirmed |
+| FR-7b | Without `--config`, honeyporter reads the default config file if it exists; if it does not exist, it runs with CLI arguments only. Default path: `/etc/honeyporter/honeyporter.toml`. | M1 | Confirmed |
+| FR-7c | The default config path can be changed at compile time via the environment variable `HONEYPORTER_DEFAULT_CONFIG` (read with `option_env!`). | M1 | Confirmed |
+| FR-7d | `--config <path>` reads the given file instead of the default; if that file does not exist or cannot be read, honeyporter aborts with an error. | M1 | Confirmed |
+| FR-7e | Every setting is available both as CLI argument and as config file key: `--port <PORT>` (repeatable) / `ports` (list), `--continue-on-bind-error` / `continue_on_bind_error` (FR-11), `--log-file <PATH>` / `log_file` (FR-13). The config file itself is selected with `--config <PATH>` (FR-7d). | M1 | Confirmed |
+| FR-7f | Invalid configuration (unknown keys, invalid ports, empty port list) aborts at startup with a clear error message. | M1 | Confirmed |
+
+## 4. Non-functional requirements
+
+| ID | Requirement | Milestone | Status |
+|---|---|---|---|
+| NFR-1 | Target platform: Linux; primary distribution target Debian (and derivatives). | M1 | Confirmed |
+| NFR-2 | Robust against connection floods: bounded memory and tasks, no crash under load. | M1 | Confirmed |
+| NFR-3 | Privileged ports (< 1024) are bound without root: the systemd unit grants `AmbientCapabilities=CAP_NET_BIND_SERVICE` to the `DynamicUser` (see OPS-3). When started manually, ports < 1024 need root or the capability on the binary. | M1 | Confirmed |
+| NFR-4 | Minimal dependency footprint. Widely used, well-established crates (e.g. `tokio`, `serde`, `toml`, `clap`) may be added without asking; any other new crate needs the maintainer's approval first. | M1 | Confirmed |
+| NFR-5 | Concurrency model: async with `tokio`. | M1 | Confirmed |
+| NFR-6 | Minimum supported Rust version (MSRV): 1.85, declared via `rust-version` in `Cargo.toml`. | M1 | Confirmed |
+| NFR-7 | Code is `cargo fmt`-formatted and clippy-clean; core logic covered by tests (`cargo test`). | M1 | Confirmed (`CONTRIBUTING.md`) |
+
+## 5. Packaging and operations
+
+| ID | Requirement | Milestone | Status |
+|---|---|---|---|
+| OPS-1 | Ship an example systemd unit that runs honeyporter without root (`DynamicUser=yes`, see OPS-3) and with `AmbientCapabilities=CAP_NET_BIND_SERVICE` for privileged ports (see NFR-3). | M1 | Confirmed |
+| OPS-2 | Provide everything needed to build a Debian package (`.deb`), preferably via a Cargo plugin. | M1 | Confirmed |
+| OPS-2a | Use `cargo-deb` with `[package.metadata.deb]` in `Cargo.toml`; the package installs the binary, the default config (`/etc/honeyporter/honeyporter.toml` as conffile), the systemd unit, and the example `fail2ban` and `logrotate` files. | M1 | Confirmed |
+| OPS-2b | The package installs `/etc/honeyporter/honeyporter.toml` as a commented template without active ports. The service is **not** enabled or started on install; the administrator configures ports first and then enables the service. | M1 | Confirmed |
+| OPS-2c | Install location of the `fail2ban` files: directly into `/etc/fail2ban/` (active immediately) or as examples under `/usr/share/doc/honeyporter/examples/`. | M1 | Open |
+| OPS-3 | The systemd unit uses `DynamicUser=yes`; no dedicated system user is created by the package. A log file must live in a directory managed via `LogsDirectory=honeyporter` (i.e. `/var/log/honeyporter/`). | M1 | Confirmed |
+| OPS-4 | Releases are published both as GitHub releases and on crates.io. The first release `0.1.0` is part of M1. | M1 | Confirmed |
+| OPS-5 | CI (e.g. GitHub Actions running fmt, clippy, tests, `.deb` build). | ? | Open |
+
+## 6. Out of scope
+
+- Emulating services, sending banners, capturing payloads
+- Banning hosts itself (delegated to `fail2ban`)
+- Detecting half-open SYN scans (would require raw sockets / packet capture)
+- Platforms other than Linux
+- syslog output (stdout/journald and log file cover M1)
+- Port ranges and IPv6 in M1 (planned for M2+, see FR-8, FR-9)

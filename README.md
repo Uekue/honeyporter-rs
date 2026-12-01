@@ -1,2 +1,226 @@
 # honeyporter-rs
-Rust based simple honey-pot implementation that accepts TCP connections on a configurable set of Ports and closes them immediately, logging every connection. Its intended use is to block hostile systems with `fail2ban`.
+
+honeyporter is a simple TCP honeypot written in Rust. It listens on a configurable set of ports where no real service runs, accepts every incoming TCP connection, closes it immediately and logs it. Its intended use is to block hostile systems with [`fail2ban`](https://github.com/fail2ban/fail2ban): anyone who connects to one of these ports has no legitimate reason to do so.
+
+> **Status: under development.** This README describes the feature set planned for the first release (milestone M1, version `0.1.0`). Not everything described here is implemented yet. See [`docs/requirements.md`](docs/requirements.md) for the detailed requirements.
+
+## How it works
+
+```
+attacker ──TCP handshake──▶ honeyporter (port N) ──log line──▶ fail2ban ──▶ firewall ban
+                               └── close immediately
+```
+
+1. honeyporter listens on every configured port.
+2. When a TCP handshake completes, it records source and destination address.
+3. It closes the connection immediately. No data is sent or read.
+4. It writes one log line per connection.
+5. `fail2ban` reads the log and bans the source address.
+
+honeyporter does not ban anyone itself. Banning is left to `fail2ban`.
+
+## Features (M1)
+
+- Listens on any number of TCP ports (IPv4, all local addresses)
+- One stable, `fail2ban`-friendly log line per connection
+- Logs to stdout (e.g. for journald) or to a log file
+- Log file works with `logrotate` (append mode, reopen on `SIGHUP`)
+- Log lines are never dropped: under heavy load, honeyporter accepts new connections more slowly instead of losing log entries
+- Configuration via command-line arguments and an optional TOML file
+- Runs as an unprivileged systemd service, also on ports below 1024
+- Debian package, example `fail2ban`, `logrotate` and systemd configuration
+
+## Installation
+
+### Debian package
+
+Download the `.deb` from the [GitHub releases](https://github.com/Uekue/honeyporter-rs/releases) and install it:
+
+```bash
+sudo apt install ./honeyporter_<version>_amd64.deb
+```
+
+The package installs the binary, a systemd unit and a commented configuration template at `/etc/honeyporter/honeyporter.toml`. The service is **not** enabled automatically: configure your ports first (see [Configuration](#configuration)), then start it:
+
+```bash
+sudo systemctl enable --now honeyporter
+```
+
+### From crates.io
+
+```bash
+cargo install honeyporter
+```
+
+### From source
+
+Requires Rust 1.85 or newer.
+
+```bash
+git clone https://github.com/Uekue/honeyporter-rs.git
+cd honeyporter-rs
+cargo build --release
+```
+
+To build a Debian package yourself:
+
+```bash
+cargo install cargo-deb
+cargo deb
+```
+
+## Configuration
+
+honeyporter is configured with command-line arguments, a TOML configuration file, or both. Command-line arguments take precedence over values from the file.
+
+### Command-line arguments
+
+| Option | Description | Default |
+|---|---|---|
+| `--port <PORT>` | Port to listen on. Can be given multiple times. | – (at least one port is required) |
+| `--continue-on-bind-error` | Skip ports that cannot be bound instead of exiting (see below). | off |
+| `--log-file <PATH>` | Write the connection log to this file instead of stdout. | stdout |
+| `--config <PATH>` | Read this configuration file instead of the default one. | `/etc/honeyporter/honeyporter.toml` |
+
+Example:
+
+```bash
+honeyporter --port 23 --port 2323 --port 3389
+```
+
+### Configuration file
+
+```toml
+# Ports to listen on
+ports = [23, 2323, 3389]
+
+# Skip ports that cannot be bound instead of exiting (default: false)
+continue_on_bind_error = false
+
+# Optional: write the connection log to a file instead of stdout
+# log_file = "/var/log/honeyporter/honeyporter.log"
+```
+
+How the configuration file is found:
+
+- **Without `--config`**, honeyporter reads `/etc/honeyporter/honeyporter.toml` if it exists. If it does not exist, only the command-line arguments are used.
+- **With `--config <PATH>`**, honeyporter reads the given file. If it does not exist or cannot be read, honeyporter exits with an error.
+- Unknown keys, invalid ports or an empty port list are errors: honeyporter exits with a clear message.
+
+The default path can be changed at build time with the environment variable `HONEYPORTER_DEFAULT_CONFIG`:
+
+```bash
+HONEYPORTER_DEFAULT_CONFIG=/usr/local/etc/honeyporter.toml cargo build --release
+```
+
+### Bind errors
+
+If a port cannot be bound at startup (already in use, missing permission), honeyporter by default exits with an error message and a non-zero exit code. This way, configuration mistakes are noticed immediately.
+
+With `--continue-on-bind-error` (or `continue_on_bind_error = true`), the port is skipped with a warning and honeyporter continues with the remaining ports. If no port can be bound at all, it still exits with an error.
+
+## Log format
+
+Every accepted connection produces exactly one line:
+
+```
+2026-12-01T10:15:03Z connection src_ip=192.168.1.50 src_port=51234 dst_ip=192.168.1.10 dst_port=23
+```
+
+| Field | Meaning |
+|---|---|
+| timestamp | Time of the connection, RFC 3339, UTC |
+| `connection` | Event name |
+| `src_ip`, `src_port` | Address and port of the connecting host |
+| `dst_ip`, `dst_port` | Local address and port the connection was accepted on |
+
+The format is a stable interface for `fail2ban` filters. Future versions will only append new fields at the end of the line; existing fields will not be renamed, reordered or removed.
+
+Warnings and errors (e.g. bind errors, log write errors) are written to stderr, never into the connection log.
+
+### Log file and log rotation
+
+With `--log-file`, honeyporter appends to the given file. It works with both `logrotate` modes:
+
+- `copytruncate`: works without further configuration.
+- `create` (default): send `SIGHUP` after rotation, and honeyporter reopens the log file. The systemd unit maps `systemctl reload honeyporter` to `SIGHUP`.
+
+Example `/etc/logrotate.d/honeyporter`:
+
+```
+/var/log/honeyporter/*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    postrotate
+        systemctl reload honeyporter.service > /dev/null 2>&1 || true
+    endscript
+}
+```
+
+If the log file cannot be written (disk full, file removed), honeyporter reports the error on stderr, keeps accepting connections and retries.
+
+## Running as a systemd service
+
+The included systemd unit runs honeyporter without root privileges:
+
+- `DynamicUser=yes`: systemd creates a temporary unprivileged user for the service.
+- `AmbientCapabilities=CAP_NET_BIND_SERVICE`: allows binding ports below 1024.
+- `LogsDirectory=honeyporter`: provides `/var/log/honeyporter/` for the log file.
+
+When you run honeyporter manually and want to use ports below 1024, either run it as root or grant the capability to the binary:
+
+```bash
+sudo setcap cap_net_bind_service=+ep /usr/bin/honeyporter
+```
+
+## fail2ban integration
+
+Example filter and jail configurations will be shipped in [`contrib/fail2ban/`](contrib/fail2ban/). The basic idea:
+
+```ini
+# filter.d/honeyporter.conf
+[Definition]
+failregex = connection src_ip=<HOST> src_port=\d+
+```
+
+```ini
+# jail.d/honeyporter.conf
+[honeyporter]
+enabled  = true
+filter   = honeyporter
+# logging to stdout/journald:
+backend  = systemd
+journalmatch = _SYSTEMD_UNIT=honeyporter.service
+# or logging to a file:
+# logpath = /var/log/honeyporter/honeyporter.log
+maxretry = 1
+bantime  = 1d
+```
+
+`maxretry = 1` bans a host on its first connection: there is no legitimate reason to connect to a honeypot port.
+
+Make sure the honeypot ports are not used by real services, and consider excluding your own addresses with `ignoreip`.
+
+## Limitations
+
+- Only completed TCP handshakes are detected. Half-open SYN scans are not logged.
+- No services are emulated: no banners, no payload is read.
+- IPv4 only, listening on all local addresses. IPv6, configurable bind addresses and port ranges are planned for a later milestone.
+- Linux only.
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+- MIT license ([LICENSE-MIT](LICENSE-MIT))
+
+at your option.
