@@ -39,8 +39,8 @@ Issues assigned to M1 so far: #1 project setup.
 | FR-8 | Support port ranges in addition to single ports (e.g. `2000-2010`). | M2+ | Confirmed |
 | FR-9 | Listen on IPv4 and IPv6; configurable bind address(es). | M2+ | Confirmed |
 | FR-10 | Shut down gracefully on `SIGINT` / `SIGTERM`. | M1 | Confirmed |
-| FR-11 | If a configured port cannot be bound at startup (in use, no permission), honeyporter aborts with a clear error message and a non-zero exit code (default). A setting (CLI argument or config file) switches to "warn and continue" mode: the port is skipped and a warning is logged. | M1 | Confirmed |
-| FR-11a | In "warn and continue" mode, honeyporter still aborts if *no* port could be bound. | M1 | Confirmed |
+| FR-11 | If a configured port cannot be bound at startup (in use, no permission), honeyporter aborts with a clear error message and a non-zero exit code (default). The boolean setting `--continue-on-bind-error` (CLI flag) / `continue_on_bind_error` (config file, default `false`) switches to "continue" mode: the port is skipped and a warning is logged. | M1 | Confirmed |
+| FR-11a | In "continue" mode, honeyporter still aborts if *no* port could be bound. | M1 | Confirmed |
 | FR-12 | Only completed TCP handshakes (userspace `accept`) are detected; half-open SYN scans are not. | M1 | Confirmed |
 
 ### 3.2 Logging
@@ -49,7 +49,7 @@ Issues assigned to M1 so far: #1 project setup.
 |---|---|---|---|
 | FR-3 | Log every accepted connection, one line per connection. | M1 | Confirmed |
 | FR-4 | Each log line contains: timestamp, source IP (`src_ip`), source port (`src_port`), destination IP (`dst_ip`, the local address the connection was accepted on), destination port (`dst_port`). | M1 | Confirmed |
-| FR-5 | Log line format: RFC 3339 UTC timestamp, event name, then `key=value` pairs. New fields are only ever appended at the end, so existing `fail2ban` filters keep working. Example: `2026-12-01T10:15:03Z connection src_ip=203.0.113.7 src_port=51234 dst_ip=192.0.2.10 dst_port=23` | M1 | Confirmed |
+| FR-5 | Log line format: RFC 3339 UTC timestamp, event name, then `key=value` pairs. New fields are only ever appended at the end, so existing `fail2ban` filters keep working. Example: `2026-12-01T10:15:03Z connection src_ip=192.168.1.50 src_port=51234 dst_ip=192.0.2.10 dst_port=23` | M1 | Confirmed |
 | FR-6 | Ship an example `fail2ban` filter and jail configuration in the repository. | M1 | Confirmed |
 | FR-13 | Connection log goes to stdout by default. Optionally a log file can be configured instead. | M1 | Confirmed |
 | FR-14 | Log rotation (e.g. `logrotate`) of the log file during operation must neither crash nor impair the service: no lost listeners, no blocked accept loops, no unbounded memory growth. After rotation, new entries go to the new file. | M1 | Confirmed |
