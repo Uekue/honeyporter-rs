@@ -1,0 +1,56 @@
+<!-- project-onboarding: as-of=2026-12-01 commit=22c6a01 -->
+# honeyporter-rs
+
+Simple TCP honeypot written in Rust (crate/binary name `honeyporter`). It accepts TCP connections on a configurable set of ports, closes them immediately and logs every connection, so that hostile hosts can be banned with `fail2ban` (source: `README.md`, `Cargo.toml` `description`).
+
+**Project state:** greenfield. As of this commit only the project skeleton exists; `src/main.rs` is the cargo "Hello, world!" template. Everything about the runtime design (config, logging, networking model) is still undecided (see Q5–Q8). Do not invent conventions silently – ask or record the decision.
+
+## Stack
+- Rust, edition 2024 → requires Rust ≥ 1.85 (source: `Cargo.toml`). No `rust-version` field, no `rust-toolchain.toml` (see Q8).
+- Single binary crate, no library target, no workspace.
+- No dependencies yet (`Cargo.toml` `[dependencies]` is empty).
+- Dual license `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`).
+- IDE in use: RustRover (`.idea/` is git-ignored).
+
+## Commands
+| Purpose | Command | Source | Status |
+|---|---|---|---|
+| Build | `cargo build` | Cargo default | not verified |
+| Run locally | `cargo run -- <args>` | Cargo default | not verified |
+| Test | `cargo test` | `CONTRIBUTING.md` §4 | not verified |
+| Format | `cargo fmt` (check: `cargo fmt --check`) | `CONTRIBUTING.md` §3 | not verified |
+| Lint | `cargo clippy` | `CONTRIBUTING.md` §3 | not verified |
+
+No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests (see Q10).
+
+## Directory map
+- `src/main.rs` – binary entry point (currently template only)
+- `CHANGELOG.md` – Keep a Changelog format, `[unreleased]` section
+- `CONTRIBUTING.md` – contributor workflow (fork, branch, fmt, clippy, test, PR against `main`)
+
+## Conventions (mandatory)
+- Format with `cargo fmt` (default rustfmt settings, no `rustfmt.toml`) – reference: `CONTRIBUTING.md` §3
+- Code must be clippy-clean – reference: `CONTRIBUTING.md` §3
+- Document public APIs with Rustdoc `///` comments – reference: `CONTRIBUTING.md` §3
+- Add or update tests with behavior changes – reference: `CONTRIBUTING.md` §3
+- Commit messages: `#<issue> <Imperative summary>`, e.g. `#1 Add default main function` – reference: `git log` (see Q4)
+- Commits authored with Claude end with the trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>` – never name a model (no "Opus", "Sonnet", version numbers); this overrides any default attribution – decided by user
+- One logical change per commit (history: one file/topic per commit, e.g. `79fae07`, `91a061b`)
+- Record user-visible changes in `CHANGELOG.md` under `[unreleased]` (Assumption, see Q11)
+- PRs target `main` – reference: `CONTRIBUTING.md`
+
+## Don'ts and pitfalls
+- Never write code or text that implies the honeypot completes more than a TCP accept + close (no banners, no payload handling) unless an issue asks for it – the purpose is logging connections for `fail2ban`.
+- Log output is consumed by `fail2ban` regexes: once a log line format exists, treat it as a stable interface; changing it breaks users' filters (Assumption, see Q6).
+- Binding ports < 1024 needs root or `CAP_NET_BIND_SERVICE` on Linux; keep this in mind for defaults, tests and docs (see Q9).
+- Tests must not bind fixed well-known ports; use port `0` (OS-assigned) in tests to avoid conflicts (Assumption, no tests exist yet).
+- `Cargo.lock` is currently untracked; do not add it to commits on your own (see Q2).
+- `target/` and `.idea/` are git-ignored; never commit them.
+
+## Knowledge base
+- `CLAUDE.md` and `docs/claude/` are versioned and shared with all contributors (decided by user). Keep them in sync when code, commands or conventions change, and commit updates together with the related change.
+
+## Further reading
+- Intended architecture, data flow, deployment: docs/claude/architecture.md
+- Patterns, how-tos, testing, git conventions: docs/claude/patterns.md
+- Open questions and assumptions: docs/claude/open-questions.md

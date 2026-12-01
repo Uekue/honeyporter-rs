@@ -1,0 +1,37 @@
+<!-- project-onboarding: as-of=2026-12-01 commit=22c6a01 -->
+# Patterns and conventions
+
+No code patterns exist yet (`src/main.rs` is the cargo template). This file records the process conventions that do exist and must be extended with real code patterns (error handling, logging, config access, concurrency model) once they are established. Until then, decisions on these points belong to the user (see Q5–Q8).
+
+## Code style
+- Rule: default `rustfmt` formatting, clippy-clean code, Rustdoc `///` on public APIs.
+- Reference: `CONTRIBUTING.md` §3 "Make Your Changes".
+- No `rustfmt.toml`/`clippy.toml` exists, so default settings apply.
+
+## Changelog
+- Rule: maintain `CHANGELOG.md` in Keep a Changelog 1.0.0 format; new entries go under `## [unreleased]` in the matching subsection (`### Added`, `### Changed`, `### Fixed`, …).
+- Reference: `CHANGELOG.md` (entry `- Basic project setup`).
+- Whether every PR must add an entry is not documented (see Q11).
+
+## How to …
+
+### How to make a change (contribution workflow)
+Derived from `CONTRIBUTING.md` and branch/commit history of issue #1 (`e852151`..`22c6a01`).
+1. Work on a branch per issue. Observed name: `M1/#1_project_setup` (CONTRIBUTING suggests `feature/<name>`; see Q3).
+2. Commit in small, single-topic steps, message `#<issue> <Imperative summary>`.
+3. Run `cargo fmt`, `cargo clippy`, `cargo test`.
+4. Update `CHANGELOG.md` under `[unreleased]` for user-visible changes *(assumption)*.
+5. Open a PR against `main`, referencing the issue number.
+
+## Testing
+- No tests exist. `CONTRIBUTING.md` requires adding/updating tests "if necessary" and running `cargo test`.
+- Assumption for a start: unit tests in `#[cfg(test)] mod tests` inside the module; network tests bind to `127.0.0.1:0` and read the assigned port, never fixed ports.
+
+## Git conventions
+- Commit messages: issue reference prefix + imperative, capitalized summary, no trailing period. Examples from history:
+  - `#1 Add default main function` (`22c6a01`)
+  - `#1 Add .idea directory to .gitignore` (`e852151`)
+  - `CONTRIBUTING.md` example without prefix: `Add support for HTTP-Banner` (see Q4)
+- Co-author trailer for commits created with Claude: `Co-Authored-By: Claude Code <noreply@anthropic.com>`, without any model name or version (decided by user, 2026-12-01).
+- Branches: observed `M1/#1_project_setup` (pattern presumably `M<milestone>/#<issue>_<snake_case_topic>` *(assumption)*); `CONTRIBUTING.md` documents `feature/your-feature-name` (see Q3).
+- Default branch: `main` (`origin/main`).
