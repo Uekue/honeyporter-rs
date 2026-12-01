@@ -43,6 +43,12 @@ Code patterns established so far come from #3 (CLI and configuration). Extend th
 - Bind errors: `bind_all(ports, continue_on_bind_error)` stops at the first failing port (`BindError::Port`) or, in continue mode, logs `WARN skipping port …` and returns `BindError::NoPort` only if nothing could be bound. `main` logs the error and exits with code 1.
 - Reference: `src/listener.rs` `serve`, `run`, `bind_all`.
 
+## Signals and log file
+- Rule: signal handlers live in `src/signals.rs` and are `tokio` tasks (`tokio::signal::unix`). They only set flags or notify; the actual work happens elsewhere (e.g. `ReopenHandle::request`, the reopen happens before the next line is written).
+- Install a handler for every signal the service may receive in normal operation (`SIGHUP` even without a log file), otherwise the default action terminates the process.
+- `ReopenableFile::write` always returns `Ok`: `tracing-appender` silently drops a line on error. Errors are handled inside (stderr fallback, reopen on the next line, report only state transitions). Its own messages use `writeln!` to the fallback, never `tracing` (recursion).
+- Reference: `src/signals.rs` `spawn_sighup_handler`, `src/log_file.rs` `ReopenableFile`.
+
 ## Changelog
 - Rule: maintain `CHANGELOG.md` in Keep a Changelog 1.0.0 format; new entries go under `## [unreleased]`.
 - Categories: only `### Added`, `### Changed`, `### Fixed`, `### Removed` (decided by user; `Deprecated` and `Security` from Keep a Changelog are not used). Not yet documented for external contributors (see Q12).
@@ -65,6 +71,7 @@ Derived from `CONTRIBUTING.md` and branch/commit history of issue #1 (`e852151`.
 - CLI tests: `Cli::try_parse_from(...)` with a small `parse` helper, `Cli::command().debug_assert()` to validate the definition. Reference: `src/cli.rs` `tests`.
 - Validation tests match the exact `ConfigError` variant with `matches!` (`ConfigError` holds `io::Error` and is not `PartialEq`). Reference: `src/config.rs` `tests`.
 - File tests use a small `TempFile` helper (unique path in `std::env::temp_dir()`, removed on drop) and `load_from` with an explicit default path. Reference: `src/config_file.rs` `tests`.
+- Log file tests use a `TempDir` helper and inject a `Buffer` as stderr fallback (`ReopenableFile::with_fallback`); `/dev/full` simulates a full disk. Signals are tested manually with the binary (sending real signals in unit tests would affect the whole test process). Reference: `src/log_file.rs` `tests`.
 - fail2ban compatibility is tested with `banned_host(line)`, which mimics the planned filter anchored directly after the timestamp. Reference: `src/logging.rs` `tests`.
 - Logging tests: `capture(level, seconds, || ...)` runs code under a scoped subscriber with an in-memory `Buffer` and a fixed `Clock`, then compares exact lines. Backpressure test uses a `GatedWriter` that blocks until opened. Reference: `src/logging.rs` `tests`.
 - Network tests bind to `127.0.0.1:0` (or `bind_all(&[0])`) and read the assigned port, never fixed or privileged ports. They use `#[tokio::test]` (current-thread runtime, so spawned tasks see the scoped subscriber), `logging::test_support::test_subscriber` with `tracing::subscriber::set_default`, and a blocking `std::net::TcpStream` client inside `spawn_blocking` with a read timeout. Occupied ports for error tests come from `occupy_port()` (std listener on `0.0.0.0:0`). Do not compare OS error texts literally; check the line prefix instead. Reference: `src/listener.rs` `tests`.
