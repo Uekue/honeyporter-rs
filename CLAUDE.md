@@ -6,7 +6,7 @@ Simple TCP honeypot written in Rust (crate/binary name `honeyporter`). It accept
 **Project state:** greenfield. As of this commit only the project skeleton exists; `src/main.rs` is the cargo "Hello, world!" template. Everything about the runtime design (config, logging, networking model) is still undecided (see Q5–Q8). Do not invent conventions silently – ask or record the decision.
 
 ## Stack
-- Rust, edition 2024 → requires Rust ≥ 1.85 (source: `Cargo.toml`). No `rust-version` field, no `rust-toolchain.toml` (see Q8).
+- Rust, edition 2024, MSRV 1.85 (`Cargo.toml` `rust-version`). Do not use language/std features newer than 1.85. No `rust-toolchain.toml`.
 - Single binary crate, no library target, no workspace.
 - No dependencies yet (`Cargo.toml` `[dependencies]` is empty).
 - Dual license `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`).

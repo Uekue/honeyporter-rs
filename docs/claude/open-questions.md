@@ -6,6 +6,7 @@ Answered questions are removed; their numbers are not reused.
 - Q2 answered: `Cargo.lock` is versioned, see `CLAUDE.md` "Don'ts and pitfalls".
 - Q3 answered: maintainer branches `M<milestone>/#<issue>_<topic>`, external contributors `feature/<name>`, see `docs/claude/patterns.md` "Git conventions".
 - Q4 answered: `#<issue>` commit prefix is mandatory on issue-related branches, see `docs/claude/patterns.md` "Git conventions".
+- Q8 answered: MSRV 1.85 via `rust-version` in `Cargo.toml`.
 
 ### Q5: How should the port set (and other settings) be configured?
 - Context: `README.md` promises "a configurable set of Ports"; its `## Configuration` section is empty.
@@ -22,10 +23,6 @@ Answered questions are removed; their numbers are not reused.
 - Context: `[dependencies]` is empty.
 - Options: blocking `std::net` with one thread per port, or async runtime (`tokio`); preference for minimal dependencies?
 - Impact: code structure, testability, binary size.
-
-### Q8: Is there a minimum supported Rust version (MSRV) or a pinned toolchain?
-- Context: edition 2024 implies Rust ≥ 1.85; no `rust-version` in `Cargo.toml`, no `rust-toolchain.toml`.
-- Impact: which language/std features Claude may use.
 
 ### Q9: Target platforms and deployment?
 - Context: no Dockerfile, systemd unit or packaging. `fail2ban` implies Linux.

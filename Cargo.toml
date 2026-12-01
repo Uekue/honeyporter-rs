@@ -2,6 +2,7 @@
 name = "honeyporter"
 version = "0.0.0-dev"
 edition = "2024"
+rust-version = "1.85"
 authors = ["Florian Penn <uekue1@googlemail.com>"]
 description = "Simple HoneyPot to log full TCP handshakes"
 repository = "https://github.com/Uekue/honeyporter-rs/"
