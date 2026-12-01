@@ -79,6 +79,7 @@ honeyporter is configured with command-line arguments, a TOML configuration file
 |---|---|---|
 | `--port <PORT>` | Port to listen on. Can be given multiple times. | – (at least one port is required) |
 | `--continue-on-bind-error` | Skip ports that cannot be bound instead of exiting (see below). | off |
+| `--halt-on-bind-error` | Exit if a port cannot be bound. Overrides `continue_on_bind_error = true` from the configuration file. | on |
 | `--log-file <PATH>` | Write the log to this file instead of stdout. | stdout |
 | `--config <PATH>` | Read this configuration file instead of the default one. | `/etc/honeyporter/honeyporter.toml` |
 | `-v`, `--verbose` | Show more log messages: `-v` debug, `-vv` trace. | info |
@@ -126,6 +127,8 @@ HONEYPORTER_DEFAULT_CONFIG=/usr/local/etc/honeyporter.toml cargo build --release
 If a port cannot be bound at startup (already in use, missing permission), honeyporter by default exits with an error message and a non-zero exit code. This way, configuration mistakes are noticed immediately.
 
 With `--continue-on-bind-error` (or `continue_on_bind_error = true`), the port is skipped with a warning and honeyporter continues with the remaining ports. If no port can be bound at all, it still exits with an error.
+
+If the configuration file sets `continue_on_bind_error = true`, `--halt-on-bind-error` restores the default behavior for a single run. The two options cannot be combined.
 
 ## Log format
 

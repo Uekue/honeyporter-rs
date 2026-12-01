@@ -12,7 +12,7 @@ Code patterns established so far come from #3 (CLI and configuration). Extend th
 - Rule: CLI is a `clap` derive struct in `src/cli.rs`; option names are fixed by `docs/requirements.md` FR-7e. All options are optional at parse level, validation happens in `Config` (values can also come from the config file).
 - The struct's doc comment is shown by `--help`: keep it user-facing; put developer notes in the module doc (`//!`).
 - Validate value ranges in clap where possible (e.g. `value_parser!(u16).range(1..)` for ports) so error messages are consistent, and repeat the check in `Config` for values from the config file.
-- CLI values that can also come from the config file are exposed as `Option` (e.g. `Cli::log_level()` returns `None` without `-v`/`-q`), so the file value applies unless the CLI sets one.
+- CLI values that can also come from the config file are exposed as `Option` (e.g. `Cli::log_level()` returns `None` without `-v`/`-q`, `Cli::continue_on_bind_error()` returns `None` without `--continue-on-bind-error`/`--halt-on-bind-error`). Boolean settings get a pair of opposite flags (`conflicts_with`) so the CLI can override the file in both directions, so the file value applies unless the CLI sets one.
 - Reference: `src/cli.rs` `Cli`.
 
 ## Configuration and validation

@@ -39,7 +39,7 @@ Issues assigned to M1 so far: #1 project setup.
 | FR-8 | Support port ranges in addition to single ports (e.g. `2000-2010`). | M2+ | Confirmed |
 | FR-9 | Listen on IPv4 and IPv6; configurable bind address(es). | M2+ | Confirmed |
 | FR-10 | Shut down gracefully on `SIGINT` / `SIGTERM`. | M1 | Confirmed |
-| FR-11 | If a configured port cannot be bound at startup (in use, no permission), honeyporter aborts with a clear error message and a non-zero exit code (default). The boolean setting `--continue-on-bind-error` (CLI flag) / `continue_on_bind_error` (config file, default `false`) switches to "continue" mode: the port is skipped and a warning is logged. | M1 | Confirmed |
+| FR-11 | If a configured port cannot be bound at startup (in use, no permission), honeyporter aborts with a clear error message and a non-zero exit code (default). The boolean setting `--continue-on-bind-error` (CLI flag) / `continue_on_bind_error` (config file, default `false`) switches to "continue" mode: the port is skipped and a warning is logged. `--halt-on-bind-error` explicitly selects the default behavior and overrides `continue_on_bind_error = true` from the config file; `--continue-on-bind-error` and `--halt-on-bind-error` together are an error. | M1 | Confirmed |
 | FR-11a | In "continue" mode, honeyporter still aborts if *no* port could be bound. | M1 | Confirmed |
 | FR-12 | Only completed TCP handshakes (userspace `accept`) are detected; half-open SYN scans are not. | M1 | Confirmed |
 
@@ -66,7 +66,7 @@ Issues assigned to M1 so far: #1 project setup.
 | FR-7b | Without `--config`, honeyporter reads the default config file if it exists; if it does not exist, it runs with CLI arguments only. Default path: `/etc/honeyporter/honeyporter.toml`. | M1 | Confirmed |
 | FR-7c | The default config path can be changed at compile time via the environment variable `HONEYPORTER_DEFAULT_CONFIG` (read with `option_env!`). | M1 | Confirmed |
 | FR-7d | `--config <path>` reads the given file instead of the default; if that file does not exist or cannot be read, honeyporter aborts with an error. | M1 | Confirmed |
-| FR-7e | Every setting is available both as CLI argument and as config file key: `--port <PORT>` (repeatable) / `ports` (list), `--continue-on-bind-error` / `continue_on_bind_error` (FR-11), `--log-file <PATH>` / `log_file` (FR-13), `-v`/`--verbose` and `-q`/`--quiet` / `log_level` (FR-7g). The config file itself is selected with `--config <PATH>` (FR-7d). | M1 | Confirmed |
+| FR-7e | Every setting is available both as CLI argument and as config file key: `--port <PORT>` (repeatable) / `ports` (list), `--continue-on-bind-error` and `--halt-on-bind-error` / `continue_on_bind_error` (FR-11), `--log-file <PATH>` / `log_file` (FR-13), `-v`/`--verbose` and `-q`/`--quiet` / `log_level` (FR-7g). The config file itself is selected with `--config <PATH>` (FR-7d). | M1 | Confirmed |
 | FR-7f | Invalid configuration (unknown keys, invalid ports, empty port list) aborts at startup with a clear error message. | M1 | Confirmed |
 | FR-7g | Level of operational log messages: default `info`; `-v` → `debug`, `-vv` → `trace`; `-q` → `warn` (warnings and errors), `-qq` → `error` (errors only). Repeating beyond the last level keeps it; `-v` and `-q` together are an error. Config file key `log_level` with `"error"`, `"warn"`, `"info"`, `"debug"`, `"trace"`; `-v`/`-q` override the file value. Connection events are always logged, independent of the level. | M1 | Confirmed |
 
