@@ -64,7 +64,7 @@ Issues assigned to M1 so far: #1 project setup.
 
 | ID | Requirement | Milestone | Status |
 |---|---|---|---|
-| FR-7 | Configuration via CLI arguments and an optional config file. CLI arguments override values from the file. | M1 | Confirmed |
+| FR-7 | Configuration via CLI arguments and an optional config file. CLI arguments override values from the file; a CLI port list replaces the file's list completely (no merging of lists). | M1 | Confirmed |
 | FR-7a | Config file format: TOML. | M1 | Confirmed |
 | FR-7b | Without `--config`, honeyporter reads the default config file if it exists; if it does not exist, it runs with CLI arguments only. Default path: `/etc/honeyporter/honeyporter.toml`. | M1 | Confirmed |
 | FR-7c | The default config path can be changed at compile time via the environment variable `HONEYPORTER_DEFAULT_CONFIG` (read with `option_env!`). | M1 | Confirmed |
