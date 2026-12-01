@@ -1,7 +1,7 @@
 <!-- project-onboarding: as-of=2026-12-01 commit=22c6a01 -->
 # Patterns and conventions
 
-No code patterns exist yet (`src/main.rs` is the cargo template). This file records the process conventions that do exist and must be extended with real code patterns (error handling, logging, config access, concurrency model) once they are established. Until then, decisions on these points belong to the user (see Q5–Q8).
+No code patterns exist yet (`src/main.rs` is the cargo template). This file records the process conventions that do exist and must be extended with real code patterns (error handling, logging, config access, concurrency model) once they are established. Agreed design decisions (config, logging format, `tokio`) are in `docs/requirements.md`; code-level patterns are still for the user to decide.
 
 ## Code style
 - Rule: default `rustfmt` formatting, clippy-clean code, Rustdoc `///` on public APIs.

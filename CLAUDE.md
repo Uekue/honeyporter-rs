@@ -3,12 +3,12 @@
 
 Simple TCP honeypot written in Rust (crate/binary name `honeyporter`). It accepts TCP connections on a configurable set of ports, closes them immediately and logs every connection, so that hostile hosts can be banned with `fail2ban` (source: `README.md`, `Cargo.toml` `description`).
 
-**Project state:** greenfield. As of this commit only the project skeleton exists; `src/main.rs` is the cargo "Hello, world!" template. Everything about the runtime design (config, logging, networking model) is still undecided (see Q5–Q8). Do not invent conventions silently – ask or record the decision.
+**Project state:** greenfield. As of this commit only the project skeleton exists; `src/main.rs` is the cargo "Hello, world!" template. Requirements and design decisions are tracked in `docs/requirements.md` (status per requirement: Confirmed / Proposed / Open). Implement only Confirmed requirements without asking; for Proposed/Open ones, ask or record the decision there.
 
 ## Stack
 - Rust, edition 2024, MSRV 1.85 (`Cargo.toml` `rust-version`). Do not use language/std features newer than 1.85. No `rust-toolchain.toml`.
 - Single binary crate, no library target, no workspace.
-- No dependencies yet (`Cargo.toml` `[dependencies]` is empty).
+- No dependencies yet (`Cargo.toml` `[dependencies]` is empty). Decided: async runtime `tokio` (`docs/requirements.md` NFR-5).
 - Dual license `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`).
 - IDE in use: RustRover (`.idea/` is git-ignored).
 
@@ -42,8 +42,8 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 
 ## Don'ts and pitfalls
 - Never write code or text that implies the honeypot completes more than a TCP accept + close (no banners, no payload handling) unless an issue asks for it – the purpose is logging connections for `fail2ban`.
-- Log output is consumed by `fail2ban` regexes: once a log line format exists, treat it as a stable interface; changing it breaks users' filters (Assumption, see Q6).
-- Binding ports < 1024 needs root or `CAP_NET_BIND_SERVICE` on Linux; keep this in mind for defaults, tests and docs (see Q9).
+- Log output is consumed by `fail2ban` regexes: the log line format (`docs/requirements.md` FR-5) is a stable interface. Only append new fields at the end; never rename, reorder or remove fields.
+- Binding ports < 1024 needs root or `CAP_NET_BIND_SERVICE` on Linux; the service runs with `DynamicUser=yes`, the solution is still open (`docs/requirements.md` NFR-3).
 - Tests must not bind fixed well-known ports; use port `0` (OS-assigned) in tests to avoid conflicts (Assumption, no tests exist yet).
 - `Cargo.lock` is versioned (binary crate, decided by user); always commit it together with the `Cargo.toml` change that modifies it.
 - `target/` and `.idea/` are git-ignored; never commit them.
@@ -52,6 +52,7 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 - `CLAUDE.md` and `docs/claude/` are versioned and shared with all contributors (decided by user). Keep them in sync when code, commands or conventions change, and commit updates together with the related change.
 
 ## Further reading
+- Requirements and milestone scope (draft): docs/requirements.md
 - Intended architecture, data flow, deployment: docs/claude/architecture.md
 - Patterns, how-tos, testing, git conventions: docs/claude/patterns.md
 - Open questions and assumptions: docs/claude/open-questions.md

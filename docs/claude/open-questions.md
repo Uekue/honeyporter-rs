@@ -6,28 +6,15 @@ Answered questions are removed; their numbers are not reused.
 - Q2 answered: `Cargo.lock` is versioned, see `CLAUDE.md` "Don'ts and pitfalls".
 - Q3 answered: maintainer branches `M<milestone>/#<issue>_<topic>`, external contributors `feature/<name>`, see `docs/claude/patterns.md` "Git conventions".
 - Q4 answered: `#<issue>` commit prefix is mandatory on issue-related branches, see `docs/claude/patterns.md` "Git conventions".
-- Q8 answered: MSRV 1.85 via `rust-version` in `Cargo.toml`.
+- Q5 answered: CLI arguments + optional config file, CLI overrides file, see `docs/requirements.md` FR-7.
+- Q7 answered: async with `tokio`, see `docs/requirements.md` NFR-5. Dependency policy is tracked as NFR-4 there.
+- Q6 answered: `key=value` log line format, see `docs/requirements.md` FR-5.
+- Q8 answered: MSRV 1.85 via `rust-version` in `Cargo.toml`, see `docs/requirements.md` NFR-6.
 
-### Q5: How should the port set (and other settings) be configured?
-- Context: `README.md` promises "a configurable set of Ports"; its `## Configuration` section is empty.
-- Options: CLI arguments (e.g. `clap`), config file (TOML/YAML), environment variables, a combination; port ranges?
-- Impact: first dependencies, README content, architecture.
-
-### Q6: What exactly is logged, in which format and where?
-- Context: logs are the interface to `fail2ban` (`README.md`).
-- Sub-questions: destination (stdout/stderr for journald, syslog, file); line format and timestamp; fields (source IP/port, local port, IPv4/IPv6); log crate (`log`/`env_logger`, `tracing`, plain `println!`); only completed handshakes (`accept`) or also half-open SYN scans (raw sockets)?
-- Assumption: only completed handshakes, one line per connection.
-- Impact: core functionality, `fail2ban` filter compatibility, privileges.
-
-### Q7: Which concurrency model and dependency policy?
-- Context: `[dependencies]` is empty.
-- Options: blocking `std::net` with one thread per port, or async runtime (`tokio`); preference for minimal dependencies?
-- Impact: code structure, testability, binary size.
-
-### Q9: Target platforms and deployment?
-- Context: no Dockerfile, systemd unit or packaging. `fail2ban` implies Linux.
-- Sub-questions: Linux only? Run as systemd service / container? Privileged ports (< 1024) via root, `CAP_NET_BIND_SERVICE`, or port redirection? IPv6 support? Privilege dropping after bind?
-- Impact: defaults, docs, security design.
+### Q9: Remaining deployment details?
+- Decided: systemd unit with `DynamicUser=yes`, Debian packaging via `cargo-deb` (`docs/requirements.md` OPS-1–OPS-3).
+- Open: handling of privileged ports < 1024 (NFR-3); release channel (OPS-4). Tracked in `docs/requirements.md`.
+- Impact: unit file, packaging, security design.
 
 ### Q10: Is CI (e.g. GitHub Actions) planned?
 - Context: no `.github/` directory; fmt/clippy/test are only requested in `CONTRIBUTING.md`.
