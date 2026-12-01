@@ -2,6 +2,7 @@
 
 mod cli;
 mod config;
+mod config_file;
 mod logging;
 
 use std::process::ExitCode;
@@ -21,7 +22,7 @@ const EXIT_INVALID_CONFIG: u8 = 2;
 fn main() -> ExitCode {
     let cli = Cli::parse();
     // Errors before the logger is set up go directly to stderr.
-    let config = match Config::from_cli(cli) {
+    let config = match Config::load(cli) {
         Ok(config) => config,
         Err(err) => {
             eprintln!("error: {err}");
