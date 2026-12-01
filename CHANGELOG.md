@@ -8,6 +8,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 - Basic project setup
-- Command-line options `--port`, `--continue-on-bind-error`, `--log-file` and `--config`; invalid port lists (empty, port `0`, duplicates) abort with exit code 2 (#3)
+- Command-line options `--port`, `--continue-on-bind-error`, `--log-file`, `--config` and `-v`/`-q` for the log level; invalid port lists (empty, port `0`, duplicates) abort with exit code 2 (#3)
 
 [unreleased]: https://github.com/Uekue/honeyporter-rs/tree/main

@@ -79,8 +79,12 @@ honeyporter is configured with command-line arguments, a TOML configuration file
 |---|---|---|
 | `--port <PORT>` | Port to listen on. Can be given multiple times. | – (at least one port is required) |
 | `--continue-on-bind-error` | Skip ports that cannot be bound instead of exiting (see below). | off |
-| `--log-file <PATH>` | Write the connection log to this file instead of stdout. | stdout |
+| `--log-file <PATH>` | Write the log to this file instead of stdout. | stdout |
 | `--config <PATH>` | Read this configuration file instead of the default one. | `/etc/honeyporter/honeyporter.toml` |
+| `-v`, `--verbose` | Show more log messages: `-v` debug, `-vv` trace. | info |
+| `-q`, `--quiet` | Show fewer log messages: `-q` warnings and errors, `-qq` errors only. | info |
+
+Connection events are always logged, independent of `-v`/`-q`.
 
 Example:
 
@@ -97,8 +101,12 @@ ports = [23, 2323, 3389]
 # Skip ports that cannot be bound instead of exiting (default: false)
 continue_on_bind_error = false
 
-# Optional: write the connection log to a file instead of stdout
+# Optional: write the log to a file instead of stdout
 # log_file = "/var/log/honeyporter/honeyporter.log"
+
+# Level of log messages: "error", "warn", "info" (default), "debug" or "trace".
+# Connection events are always logged. -v/-q on the command line override this value.
+# log_level = "info"
 ```
 
 How the configuration file is found:
