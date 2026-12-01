@@ -1,0 +1,171 @@
+//! Validated runtime configuration.
+
+use std::collections::HashSet;
+use std::fmt;
+use std::path::PathBuf;
+
+use crate::cli::Cli;
+
+/// Destination of the connection log.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LogTarget {
+    /// Write to standard output (default).
+    Stdout,
+    /// Append to the given file.
+    File(PathBuf),
+}
+
+/// Validated runtime configuration.
+///
+/// A `Config` always contains at least one port, no port `0` and no duplicate
+/// ports.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Config {
+    /// Ports to listen on, in the configured order.
+    pub ports: Vec<u16>,
+    /// Skip ports that cannot be bound instead of exiting.
+    pub continue_on_bind_error: bool,
+    /// Destination of the connection log.
+    pub log_target: LogTarget,
+}
+
+/// Reasons why a configuration is invalid.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConfigError {
+    /// No port is configured.
+    NoPorts,
+    /// A port outside the range 1–65535 is configured.
+    InvalidPort(u16),
+    /// The same port is configured more than once.
+    DuplicatePort(u16),
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoPorts => write!(
+                f,
+                "no port configured; use --port <PORT> or `ports` in the configuration file"
+            ),
+            Self::InvalidPort(port) => {
+                write!(f, "invalid port {port}: ports must be between 1 and 65535")
+            }
+            Self::DuplicatePort(port) => write!(f, "port {port} is configured more than once"),
+        }
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
+impl Config {
+    /// Builds and validates the configuration from command-line arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] if the port list is empty, contains port `0`
+    /// or contains a port more than once.
+    pub fn from_cli(cli: Cli) -> Result<Self, ConfigError> {
+        validate_ports(&cli.ports)?;
+        let log_target = match cli.log_file {
+            Some(path) => LogTarget::File(path),
+            None => LogTarget::Stdout,
+        };
+        Ok(Self {
+            ports: cli.ports,
+            continue_on_bind_error: cli.continue_on_bind_error,
+            log_target,
+        })
+    }
+}
+
+/// Checks that `ports` is not empty, contains no port `0` and no duplicates.
+fn validate_ports(ports: &[u16]) -> Result<(), ConfigError> {
+    if ports.is_empty() {
+        return Err(ConfigError::NoPorts);
+    }
+    let mut seen = HashSet::with_capacity(ports.len());
+    for &port in ports {
+        if port == 0 {
+            return Err(ConfigError::InvalidPort(port));
+        }
+        if !seen.insert(port) {
+            return Err(ConfigError::DuplicatePort(port));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cli_with_ports(ports: &[u16]) -> Cli {
+        Cli {
+            ports: ports.to_vec(),
+            ..Cli::default()
+        }
+    }
+
+    #[test]
+    fn valid_configuration_with_defaults() {
+        let config = Config::from_cli(cli_with_ports(&[23, 2323])).unwrap();
+        assert_eq!(
+            config,
+            Config {
+                ports: vec![23, 2323],
+                continue_on_bind_error: false,
+                log_target: LogTarget::Stdout,
+            }
+        );
+    }
+
+    #[test]
+    fn takes_over_bind_error_setting_and_log_file() {
+        let cli = Cli {
+            continue_on_bind_error: true,
+            log_file: Some(PathBuf::from("/var/log/honeyporter/honeyporter.log")),
+            ..cli_with_ports(&[23])
+        };
+        let config = Config::from_cli(cli).unwrap();
+        assert!(config.continue_on_bind_error);
+        assert_eq!(
+            config.log_target,
+            LogTarget::File(PathBuf::from("/var/log/honeyporter/honeyporter.log"))
+        );
+    }
+
+    #[test]
+    fn rejects_empty_port_list() {
+        assert_eq!(
+            Config::from_cli(cli_with_ports(&[])),
+            Err(ConfigError::NoPorts)
+        );
+    }
+
+    #[test]
+    fn rejects_port_zero() {
+        assert_eq!(
+            Config::from_cli(cli_with_ports(&[23, 0])),
+            Err(ConfigError::InvalidPort(0))
+        );
+    }
+
+    #[test]
+    fn rejects_duplicate_ports() {
+        assert_eq!(
+            Config::from_cli(cli_with_ports(&[23, 2323, 23])),
+            Err(ConfigError::DuplicatePort(23))
+        );
+    }
+
+    #[test]
+    fn error_messages_name_the_problem() {
+        assert!(ConfigError::NoPorts.to_string().contains("--port"));
+        assert!(ConfigError::InvalidPort(0).to_string().contains("port 0"));
+        assert!(
+            ConfigError::DuplicatePort(23)
+                .to_string()
+                .contains("port 23")
+        );
+    }
+}
