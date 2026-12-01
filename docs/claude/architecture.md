@@ -24,6 +24,8 @@ attacker host ──TCP SYN/ACK handshake──▶ honeyporter listener (port N)
 4. Close the socket immediately (no data exchanged).
 5. `fail2ban` (external, not part of this repo) parses the log and bans the source.
 
+Log lines travel from the accept tasks to a single log writer through a bounded queue. When the queue is full, accept tasks wait (backpressure); log lines are never dropped (`docs/requirements.md` FR-16).
+
 Only completed handshakes are logged (userspace `accept`), not half-open SYN scans, which would need raw sockets/packet capture (`docs/requirements.md` FR-12).
 
 ## External interfaces

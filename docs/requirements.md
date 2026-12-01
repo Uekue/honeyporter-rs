@@ -1,6 +1,6 @@
 # honeyporter-rs – Requirements
 
-Status: **M1 scope agreed.** Remaining open item: OPS-5 (CI).
+Status: **M1 scope agreed.** Remaining open items: OPS-2c (fail2ban file location), OPS-5 (CI).
 
 ## Status legend
 - **Confirmed** – agreed by the maintainer or stated in `README.md` / `Cargo.toml`
@@ -22,7 +22,7 @@ attacker ──TCP handshake──▶ honeyporter (port N) ──log line──�
 
 | Milestone | Goal | Status |
 |---|---|---|
-| M1 | Minimal honeypot usable with `fail2ban` and installable as a Debian package: listen, accept, close, log (stdout or logrotate-safe file); CLI + TOML config; example `fail2ban` and systemd configuration; Debian packaging. | Confirmed |
+| M1 | Minimal honeypot usable with `fail2ban` and installable as a Debian package: listen, accept, close, log (stdout or logrotate-safe file); CLI + TOML config; example `fail2ban` and systemd configuration; Debian packaging; first release `0.1.0` on GitHub and crates.io. | Confirmed |
 | M2+ | Port ranges (FR-8), IPv6 and configurable bind addresses (FR-9), further items to be defined. | Confirmed |
 
 Issues assigned to M1 so far: #1 project setup.
@@ -54,6 +54,7 @@ Issues assigned to M1 so far: #1 project setup.
 | FR-13 | Connection log goes to stdout by default. Optionally a log file can be configured instead. | M1 | Confirmed |
 | FR-14 | Log rotation (e.g. `logrotate`) of the log file during operation must neither crash nor impair the service: no lost listeners, no blocked accept loops, no unbounded memory growth. After rotation, new entries go to the new file. | M1 | Confirmed |
 | FR-14a | Rotation mechanism: open the log file in append mode (safe with `copytruncate`) and reopen it on `SIGHUP` (for `create` mode with a `postrotate` signal). Ship an example `logrotate` config. | M1 | Confirmed |
+| FR-16 | Log lines are never dropped. Lines are passed to the log writer through a bounded queue; if the writer cannot keep up, the accept tasks are throttled (backpressure) until the queue has room. Rationale: a connection that is not accepted is no loss, since an attacker will likely retry later; a lost log line means a missed ban. This keeps memory bounded (NFR-2) without violating FR-3. | M1 | Confirmed |
 | FR-15 | Errors while writing the log (disk full, file removed, permission lost) never terminate the service or stop accepting connections; they are reported on stderr and writing is retried (e.g. reopen on next entry). | M1 | Confirmed |
 
 ### 3.3 Configuration
@@ -87,8 +88,10 @@ Issues assigned to M1 so far: #1 project setup.
 | OPS-1 | Ship an example systemd unit that runs honeyporter without root (`DynamicUser=yes`, see OPS-3) and with `AmbientCapabilities=CAP_NET_BIND_SERVICE` for privileged ports (see NFR-3). | M1 | Confirmed |
 | OPS-2 | Provide everything needed to build a Debian package (`.deb`), preferably via a Cargo plugin. | M1 | Confirmed |
 | OPS-2a | Use `cargo-deb` with `[package.metadata.deb]` in `Cargo.toml`; the package installs the binary, the default config (`/etc/honeyporter/honeyporter.toml` as conffile), the systemd unit, and the example `fail2ban` and `logrotate` files. | M1 | Confirmed |
+| OPS-2b | The package installs `/etc/honeyporter/honeyporter.toml` as a commented template without active ports. The service is **not** enabled or started on install; the administrator configures ports first and then enables the service. | M1 | Confirmed |
+| OPS-2c | Install location of the `fail2ban` files: directly into `/etc/fail2ban/` (active immediately) or as examples under `/usr/share/doc/honeyporter/examples/`. | M1 | Open |
 | OPS-3 | The systemd unit uses `DynamicUser=yes`; no dedicated system user is created by the package. A log file must live in a directory managed via `LogsDirectory=honeyporter` (i.e. `/var/log/honeyporter/`). | M1 | Confirmed |
-| OPS-4 | Releases are published both as GitHub releases and on crates.io. | ? | Confirmed |
+| OPS-4 | Releases are published both as GitHub releases and on crates.io. The first release `0.1.0` is part of M1. | M1 | Confirmed |
 | OPS-5 | CI (e.g. GitHub Actions running fmt, clippy, tests, `.deb` build). | ? | Open |
 
 ## 6. Out of scope
