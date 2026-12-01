@@ -49,7 +49,7 @@ Issues assigned to M1 so far: #1 project setup.
 |---|---|---|---|
 | FR-3 | Log every accepted connection, one line per connection. | M1 | Confirmed |
 | FR-4 | Each log line contains: timestamp, source IP (`src_ip`), source port (`src_port`), destination IP (`dst_ip`, the local address the connection was accepted on), destination port (`dst_port`). | M1 | Confirmed |
-| FR-5 | Log line format: RFC 3339 UTC timestamp, event name, then `key=value` pairs. New fields are only ever appended at the end, so existing `fail2ban` filters keep working. Example: `2026-12-01T10:15:03Z connection src_ip=192.168.1.50 src_port=51234 dst_ip=192.0.2.10 dst_port=23` | M1 | Confirmed |
+| FR-5 | Log line format: RFC 3339 UTC timestamp, event name, then `key=value` pairs. New fields are only ever appended at the end, so existing `fail2ban` filters keep working. Example: `2026-12-01T10:15:03Z connection src_ip=192.168.1.50 src_port=51234 dst_ip=192.168.1.10 dst_port=23` | M1 | Confirmed |
 | FR-6 | Ship an example `fail2ban` filter and jail configuration in the repository. | M1 | Confirmed |
 | FR-13 | Connection log goes to stdout by default. Optionally a log file can be configured instead. | M1 | Confirmed |
 | FR-14 | Log rotation (e.g. `logrotate`) of the log file during operation must neither crash nor impair the service: no lost listeners, no blocked accept loops, no unbounded memory growth. After rotation, new entries go to the new file. | M1 | Confirmed |
@@ -66,7 +66,7 @@ Issues assigned to M1 so far: #1 project setup.
 | FR-7b | Without `--config`, honeyporter reads the default config file if it exists; if it does not exist, it runs with CLI arguments only. Default path: `/etc/honeyporter/honeyporter.toml`. | M1 | Confirmed |
 | FR-7c | The default config path can be changed at compile time via the environment variable `HONEYPORTER_DEFAULT_CONFIG` (read with `option_env!`). | M1 | Confirmed |
 | FR-7d | `--config <path>` reads the given file instead of the default; if that file does not exist or cannot be read, honeyporter aborts with an error. | M1 | Confirmed |
-| FR-7e | Every setting is available both as CLI argument and as config file key (ports, bind failure mode FR-11, log target FR-13). | M1 | Confirmed |
+| FR-7e | Every setting is available both as CLI argument and as config file key: `--port <PORT>` (repeatable) / `ports` (list), `--continue-on-bind-error` / `continue_on_bind_error` (FR-11), `--log-file <PATH>` / `log_file` (FR-13). The config file itself is selected with `--config <PATH>` (FR-7d). | M1 | Confirmed |
 | FR-7f | Invalid configuration (unknown keys, invalid ports, empty port list) aborts at startup with a clear error message. | M1 | Confirmed |
 
 ## 4. Non-functional requirements
