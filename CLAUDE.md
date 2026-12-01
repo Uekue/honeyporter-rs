@@ -43,7 +43,7 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 ## Don'ts and pitfalls
 - Never write code or text that implies the honeypot completes more than a TCP accept + close (no banners, no payload handling) unless an issue asks for it – the purpose is logging connections for `fail2ban`.
 - Log output is consumed by `fail2ban` regexes: the log line format (`docs/requirements.md` FR-5) is a stable interface. Only append new fields at the end; never rename, reorder or remove fields.
-- Binding ports < 1024 needs root or `CAP_NET_BIND_SERVICE` on Linux; the service runs with `DynamicUser=yes`, the solution is still open (`docs/requirements.md` NFR-3).
+- Binding ports < 1024 needs root or `CAP_NET_BIND_SERVICE` on Linux; the systemd unit uses `DynamicUser=yes` plus `AmbientCapabilities=CAP_NET_BIND_SERVICE` (`docs/requirements.md` NFR-3). Tests must never need privileged ports.
 - Tests must not bind fixed well-known ports; use port `0` (OS-assigned) in tests to avoid conflicts (Assumption, no tests exist yet).
 - `Cargo.lock` is versioned (binary crate, decided by user); always commit it together with the `Cargo.toml` change that modifies it.
 - `target/` and `.idea/` are git-ignored; never commit them.

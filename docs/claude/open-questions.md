@@ -11,10 +11,10 @@ Answered questions are removed; their numbers are not reused.
 - Q6 answered: `key=value` log line format, see `docs/requirements.md` FR-5.
 - Q8 answered: MSRV 1.85 via `rust-version` in `Cargo.toml`, see `docs/requirements.md` NFR-6.
 
-### Q9: Remaining deployment details?
-- Decided: systemd unit with `DynamicUser=yes`, Debian packaging via `cargo-deb` (`docs/requirements.md` OPS-1–OPS-3).
-- Open: handling of privileged ports < 1024 (NFR-3); release channel (OPS-4). Tracked in `docs/requirements.md`.
-- Impact: unit file, packaging, security design.
+### Q9: Release channel?
+- Decided: systemd unit with `DynamicUser=yes` and `AmbientCapabilities=CAP_NET_BIND_SERVICE`, Debian packaging via `cargo-deb` (`docs/requirements.md` NFR-3, OPS-1–OPS-3).
+- Open: release channel – GitHub releases, crates.io (`docs/requirements.md` OPS-4).
+- Impact: release process, packaging metadata.
 
 ### Q10: Is CI (e.g. GitHub Actions) planned?
 - Context: no `.github/` directory; fmt/clippy/test are only requested in `CONTRIBUTING.md`.

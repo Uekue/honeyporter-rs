@@ -1,6 +1,6 @@
 # honeyporter-rs – Requirements
 
-Status: **M1 scope agreed.** Remaining open items: NFR-3 (privileged ports), NFR-4 (dependency policy), OPS-4 (release channel), OPS-5 (CI).
+Status: **M1 scope agreed.** Remaining open items: NFR-4 (dependency policy), OPS-4 (release channel), OPS-5 (CI).
 
 ## Status legend
 - **Confirmed** – agreed by the maintainer or stated in `README.md` / `Cargo.toml`
@@ -74,7 +74,7 @@ Issues assigned to M1 so far: #1 project setup.
 |---|---|---|---|
 | NFR-1 | Target platform: Linux; primary distribution target Debian (and derivatives). | M1 | Confirmed |
 | NFR-2 | Robust against connection floods: bounded memory and tasks, no crash under load. | M1 | Confirmed |
-| NFR-3 | Handling of privileged ports (< 1024) while running without root (`DynamicUser=yes`, see OPS-3). Options: `AmbientCapabilities=CAP_NET_BIND_SERVICE` in the unit, systemd socket activation, firewall port redirection. | M1 | Open |
+| NFR-3 | Privileged ports (< 1024) are bound without root: the systemd unit grants `AmbientCapabilities=CAP_NET_BIND_SERVICE` to the `DynamicUser` (see OPS-3). When started manually, ports < 1024 need root or the capability on the binary. | M1 | Confirmed |
 | NFR-4 | Minimal dependency footprint; every new crate needs a reason. | M1 | Open |
 | NFR-5 | Concurrency model: async with `tokio`. | M1 | Confirmed |
 | NFR-6 | Minimum supported Rust version (MSRV): 1.85, declared via `rust-version` in `Cargo.toml`. | M1 | Confirmed |
@@ -84,7 +84,7 @@ Issues assigned to M1 so far: #1 project setup.
 
 | ID | Requirement | Milestone | Status |
 |---|---|---|---|
-| OPS-1 | Ship an example systemd unit that runs honeyporter without root (see OPS-3); privileged ports per NFR-3. | M1 | Confirmed |
+| OPS-1 | Ship an example systemd unit that runs honeyporter without root (`DynamicUser=yes`, see OPS-3) and with `AmbientCapabilities=CAP_NET_BIND_SERVICE` for privileged ports (see NFR-3). | M1 | Confirmed |
 | OPS-2 | Provide everything needed to build a Debian package (`.deb`), preferably via a Cargo plugin. | M1 | Confirmed |
 | OPS-2a | Use `cargo-deb` with `[package.metadata.deb]` in `Cargo.toml`; the package installs the binary, the default config (`/etc/honeyporter/honeyporter.toml` as conffile), the systemd unit, and the example `fail2ban` and `logrotate` files. | M1 | Confirmed |
 | OPS-3 | The systemd unit uses `DynamicUser=yes`; no dedicated system user is created by the package. A log file must live in a directory managed via `LogsDirectory=honeyporter` (i.e. `/var/log/honeyporter/`). | M1 | Confirmed |
