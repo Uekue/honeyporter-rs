@@ -18,41 +18,70 @@ use crate::logging::log_connection;
 /// error (e.g. too many open files) does not cause a busy loop.
 const ACCEPT_ERROR_PAUSE: Duration = Duration::from_millis(100);
 
-/// A port could not be bound.
+/// Ports could not be bound.
 #[derive(Debug)]
-pub struct BindError {
-    /// Address that could not be bound.
-    pub addr: SocketAddr,
-    /// Underlying I/O error.
-    pub source: io::Error,
+pub enum BindError {
+    /// A port could not be bound (default mode: startup stops at the first
+    /// such port).
+    Port {
+        /// Address that could not be bound.
+        addr: SocketAddr,
+        /// Underlying I/O error.
+        source: io::Error,
+    },
+    /// In "continue on bind error" mode, not a single port could be bound.
+    NoPort,
 }
 
 impl fmt::Display for BindError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "cannot listen on {}: {}", self.addr, self.source)
+        match self {
+            Self::Port { addr, source } => write!(f, "cannot listen on {addr}: {source}"),
+            Self::NoPort => write!(f, "no port could be bound"),
+        }
     }
 }
 
 impl std::error::Error for BindError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        Some(&self.source)
+        match self {
+            Self::Port { source, .. } => Some(source),
+            Self::NoPort => None,
+        }
     }
 }
 
 /// Binds a listener on all IPv4 addresses (`0.0.0.0`) for every port.
 ///
+/// If a port cannot be bound (in use, no permission):
+/// - by default, binding stops with [`BindError::Port`];
+/// - with `continue_on_bind_error`, the port is skipped with a warning
+///   (FR-11). If no port can be bound at all, [`BindError::NoPort`] is
+///   returned (FR-11a).
+///
 /// # Errors
 ///
-/// Returns a [`BindError`] for the first port that cannot be bound.
-pub async fn bind_all(ports: &[u16]) -> Result<Vec<TcpListener>, BindError> {
+/// See above.
+pub async fn bind_all(
+    ports: &[u16],
+    continue_on_bind_error: bool,
+) -> Result<Vec<TcpListener>, BindError> {
     let mut listeners = Vec::with_capacity(ports.len());
     for &port in ports {
         let addr = SocketAddr::from((Ipv4Addr::UNSPECIFIED, port));
-        let listener = TcpListener::bind(addr)
-            .await
-            .map_err(|source| BindError { addr, source })?;
-        tracing::info!("listening on {}", listener.local_addr().unwrap_or(addr));
-        listeners.push(listener);
+        match TcpListener::bind(addr).await {
+            Ok(listener) => {
+                tracing::info!("listening on {}", listener.local_addr().unwrap_or(addr));
+                listeners.push(listener);
+            }
+            Err(source) if continue_on_bind_error => {
+                tracing::warn!("skipping port {port}: cannot listen on {addr}: {source}");
+            }
+            Err(source) => return Err(BindError::Port { addr, source }),
+        }
+    }
+    if listeners.is_empty() {
+        return Err(BindError::NoPort);
     }
     Ok(listeners)
 }
@@ -160,7 +189,7 @@ mod tests {
     async fn bind_all_listens_on_all_ipv4_addresses() {
         let (subscriber, log) = test_subscriber(LogLevel::Info);
         let _guard = tracing::subscriber::set_default(subscriber);
-        let listeners = bind_all(&[0, 0]).await.unwrap();
+        let listeners = bind_all(&[0, 0], false).await.unwrap();
         let ports: Vec<u16> = listeners
             .iter()
             .map(|listener| {
@@ -185,18 +214,82 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn bind_all_reports_the_port_in_use() {
+    /// Occupies a free port on `0.0.0.0` for as long as the listener lives.
+    fn occupy_port() -> (std::net::TcpListener, u16) {
         let occupied = std::net::TcpListener::bind("0.0.0.0:0").unwrap();
         let port = occupied.local_addr().unwrap().port();
+        (occupied, port)
+    }
 
-        let err = bind_all(&[port]).await.unwrap_err();
+    #[tokio::test]
+    async fn bind_all_stops_at_the_port_in_use_by_default() {
+        let (subscriber, log) = test_subscriber(LogLevel::Info);
+        let _guard = tracing::subscriber::set_default(subscriber);
+        let (_occupied, port) = occupy_port();
 
-        assert_eq!(err.addr, SocketAddr::from((Ipv4Addr::UNSPECIFIED, port)));
-        assert_eq!(err.source.kind(), ErrorKind::AddrInUse);
+        let err = bind_all(&[port, 0], false).await.unwrap_err();
+
+        let BindError::Port { addr, source } = &err else {
+            panic!("unexpected error: {err:?}");
+        };
+        assert_eq!(*addr, SocketAddr::from((Ipv4Addr::UNSPECIFIED, port)));
+        assert_eq!(source.kind(), ErrorKind::AddrInUse);
         assert_eq!(
             err.to_string(),
-            format!("cannot listen on 0.0.0.0:{port}: {}", err.source)
+            format!("cannot listen on 0.0.0.0:{port}: {source}")
+        );
+        // Binding stopped at the first port; the second one was not tried.
+        assert_eq!(log.contents(), "");
+    }
+
+    #[tokio::test]
+    async fn bind_all_skips_the_port_in_use_when_continuing() {
+        let (subscriber, log) = test_subscriber(LogLevel::Info);
+        let _guard = tracing::subscriber::set_default(subscriber);
+        let (_occupied, occupied_port) = occupy_port();
+
+        let listeners = bind_all(&[occupied_port, 0], true).await.unwrap();
+
+        assert_eq!(listeners.len(), 1);
+        let port = listeners[0].local_addr().unwrap().port();
+        tokio::spawn(run(listeners));
+        let (client, _) = connect_and_read(port, b"").await;
+
+        let log = log.contents();
+        let lines: Vec<&str> = log.lines().collect();
+        assert_eq!(lines.len(), 3, "{log}");
+        assert!(
+            lines[0].starts_with(&format!(
+                "2026-12-01T10:15:03Z WARN skipping port {occupied_port}: cannot listen on 0.0.0.0:{occupied_port}: "
+            )),
+            "{log}"
+        );
+        assert_eq!(
+            lines[1..].join("\n") + "\n",
+            format!(
+                "2026-12-01T10:15:03Z INFO listening on 0.0.0.0:{port}\n{}",
+                conn_line(client, port)
+            )
+        );
+    }
+
+    #[tokio::test]
+    async fn bind_all_fails_when_no_port_can_be_bound() {
+        let (subscriber, log) = test_subscriber(LogLevel::Info);
+        let _guard = tracing::subscriber::set_default(subscriber);
+        let (_first, first) = occupy_port();
+        let (_second, second) = occupy_port();
+
+        let err = bind_all(&[first, second], true).await.unwrap_err();
+
+        assert!(matches!(err, BindError::NoPort), "{err:?}");
+        assert_eq!(err.to_string(), "no port could be bound");
+        let log = log.contents();
+        assert_eq!(log.lines().count(), 2, "{log}");
+        assert!(
+            log.lines()
+                .all(|line| line.contains(" WARN skipping port ")),
+            "{log}"
         );
     }
 }

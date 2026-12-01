@@ -40,6 +40,7 @@ Code patterns established so far come from #3 (CLI and configuration). Extend th
 - Connection handling order is fixed: accept → `log_connection(peer, local)` → drop the stream. Logging happens before closing, so the log line exists once the peer sees the close; never read from or write to the stream (FR-2).
 - `local` is `stream.local_addr()` (the real destination IP, not `0.0.0.0`), falling back to the listener address; the connection is logged in every case.
 - Accept errors: `warn!` and a short pause (`ACCEPT_ERROR_PAUSE`) to avoid a busy loop; refined in #10.
+- Bind errors: `bind_all(ports, continue_on_bind_error)` stops at the first failing port (`BindError::Port`) or, in continue mode, logs `WARN skipping port …` and returns `BindError::NoPort` only if nothing could be bound. `main` logs the error and exits with code 1.
 - Reference: `src/listener.rs` `serve`, `run`, `bind_all`.
 
 ## Changelog
@@ -66,7 +67,7 @@ Derived from `CONTRIBUTING.md` and branch/commit history of issue #1 (`e852151`.
 - File tests use a small `TempFile` helper (unique path in `std::env::temp_dir()`, removed on drop) and `load_from` with an explicit default path. Reference: `src/config_file.rs` `tests`.
 - fail2ban compatibility is tested with `banned_host(line)`, which mimics the planned filter anchored directly after the timestamp. Reference: `src/logging.rs` `tests`.
 - Logging tests: `capture(level, seconds, || ...)` runs code under a scoped subscriber with an in-memory `Buffer` and a fixed `Clock`, then compares exact lines. Backpressure test uses a `GatedWriter` that blocks until opened. Reference: `src/logging.rs` `tests`.
-- Network tests bind to `127.0.0.1:0` (or `bind_all(&[0])`) and read the assigned port, never fixed or privileged ports. They use `#[tokio::test]` (current-thread runtime, so spawned tasks see the scoped subscriber), `logging::test_support::test_subscriber` with `tracing::subscriber::set_default`, and a blocking `std::net::TcpStream` client inside `spawn_blocking` with a read timeout. Reference: `src/listener.rs` `tests`.
+- Network tests bind to `127.0.0.1:0` (or `bind_all(&[0])`) and read the assigned port, never fixed or privileged ports. They use `#[tokio::test]` (current-thread runtime, so spawned tasks see the scoped subscriber), `logging::test_support::test_subscriber` with `tracing::subscriber::set_default`, and a blocking `std::net::TcpStream` client inside `spawn_blocking` with a read timeout. Occupied ports for error tests come from `occupy_port()` (std listener on `0.0.0.0:0`). Do not compare OS error texts literally; check the line prefix instead. Reference: `src/listener.rs` `tests`.
 
 ## Git conventions
 - Commit messages: imperative, capitalized summary, no trailing period. On an issue-related branch the `#<issue> ` prefix is mandatory (decided by user). Examples:
