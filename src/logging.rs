@@ -54,7 +54,6 @@ pub const CONN_TARGET: &str = "honeyporter::conn";
 /// The order is a stable interface for fail2ban: new fields may only be added
 /// at the end. IPv4-mapped IPv6 addresses (`::ffff:192.168.1.50`) are written
 /// as plain IPv4 addresses.
-#[cfg_attr(not(test), expect(dead_code, reason = "called by the listeners (#6)"))]
 pub fn log_connection(peer: SocketAddr, local: SocketAddr) {
     // Level ERROR is only the transport level: it survives every static or
     // global level limit. The formatter prints `CONN` instead.
@@ -291,24 +290,24 @@ fn push_escaped(out: &mut String, value: fmt::Arguments<'_>) {
     }
 }
 
+/// Helpers for tests in this and other modules that check log output.
 #[cfg(test)]
-mod tests {
+pub(crate) mod test_support {
     use super::*;
     use std::io::Write;
-    use std::net::IpAddr;
-    use std::sync::{Arc, Condvar, Mutex};
-    use std::thread;
+    use std::sync::{Arc, Mutex};
     use std::time::{Duration, UNIX_EPOCH};
 
     /// 2026-12-01T10:15:03Z
-    const TIMESTAMP: u64 = 1_796_120_103;
+    pub(crate) const TIMESTAMP: u64 = 1_796_120_103;
 
     /// Thread-safe in-memory log output.
     #[derive(Clone, Default)]
-    struct Buffer(Arc<Mutex<Vec<u8>>>);
+    pub(crate) struct Buffer(Arc<Mutex<Vec<u8>>>);
 
     impl Buffer {
-        fn contents(&self) -> String {
+        /// Everything written so far.
+        pub(crate) fn contents(&self) -> String {
             String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
         }
     }
@@ -324,20 +323,41 @@ mod tests {
         }
     }
 
-    fn fixed_format(seconds: u64) -> LineFormat {
+    /// Line format with a fixed timestamp (`seconds` since the Unix epoch).
+    pub(super) fn fixed_format(seconds: u64) -> LineFormat {
         LineFormat {
             clock: Clock::Fixed(UNIX_EPOCH + Duration::from_secs(seconds)),
         }
     }
 
+    /// Subscriber that writes synchronously into the returned buffer, with the
+    /// timestamp fixed to [`TIMESTAMP`].
+    pub(crate) fn test_subscriber(level: LogLevel) -> (impl Subscriber + Send + Sync, Buffer) {
+        let buffer = Buffer::default();
+        let writer = buffer.clone();
+        let subscriber = subscriber(level, move || writer.clone(), fixed_format(TIMESTAMP));
+        (subscriber, buffer)
+    }
+
     /// Runs `f` with a subscriber at `level` and returns the written log.
-    fn capture(level: LogLevel, seconds: u64, f: impl FnOnce()) -> String {
+    pub(crate) fn capture(level: LogLevel, seconds: u64, f: impl FnOnce()) -> String {
         let buffer = Buffer::default();
         let writer = buffer.clone();
         let subscriber = subscriber(level, move || writer.clone(), fixed_format(seconds));
         tracing::subscriber::with_default(subscriber, f);
         buffer.contents()
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::test_support::*;
+    use super::*;
+    use std::io::Write;
+    use std::net::IpAddr;
+    use std::sync::{Arc, Condvar, Mutex};
+    use std::thread;
+    use std::time::Duration;
 
     fn addr(text: &str) -> SocketAddr {
         text.parse().unwrap()
