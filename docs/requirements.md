@@ -57,14 +57,14 @@ Issues assigned to M1 so far: #1 project setup.
 | FR-16 | Log lines are never dropped. Lines are passed to the log writer through a bounded queue; if the writer cannot keep up, the accept tasks are throttled (backpressure) until the queue has room. Rationale: a connection that is not accepted is no loss, since an attacker will likely retry later; a lost log line means a missed ban. This keeps memory bounded (NFR-2) without violating FR-3. Implemented with `tracing-appender`'s non-blocking writer in non-lossy mode (`lossy(false)`, bounded queue of 10 000 lines): logging callers block while the queue is full. | M1 | Confirmed |
 | FR-15 | Errors while writing the log (disk full, file removed, permission lost) never terminate the service or stop accepting connections; they are reported on stderr and writing is retried (e.g. reopen on next entry). | M1 | Confirmed |
 | FR-17 | Logging uses `tracing`. Every event is one line: `<timestamp> <LABEL> [<message>] [<key>=<value> ...]`. The label is the level (`ERROR`, `WARN`, `INFO`, `DEBUG`, `TRACE`), except for connection events: only events with the dedicated connection target are labelled `CONN`. `CONN` events are always logged, independent of the configured level (FR-7g); internally they are emitted at level `ERROR` so that they also survive static or global level limits. The line format is produced by an own formatter, independent of the default format of `tracing-subscriber`. | M1 | Confirmed |
-| FR-17a | Control characters (e.g. line breaks) in messages and field values are escaped, so every event is exactly one line. This prevents forged `CONN` lines that could make `fail2ban` ban arbitrary addresses. | M1 | Proposed |
-| FR-18 | Exit codes: `0` success, `1` startup or runtime error (e.g. log file cannot be opened, port cannot be bound), `2` invalid configuration (same code as `clap` uses for invalid arguments). | M1 | Proposed |
+| FR-17a | Control characters (e.g. line breaks) in messages and field values are escaped, so every event is exactly one line. This prevents forged `CONN` lines that could make `fail2ban` ban arbitrary addresses. | M1 | Confirmed |
+| FR-18 | Exit codes: `0` success, `1` startup or runtime error (e.g. log file cannot be opened, port cannot be bound), `2` invalid configuration (same code as `clap` uses for invalid arguments). | M1 | Confirmed |
 
 ### 3.3 Configuration
 
 | ID | Requirement | Milestone | Status |
 |---|---|---|---|
-| FR-7 | Configuration via CLI arguments and an optional config file. CLI arguments override values from the file. | M1 | Confirmed |
+| FR-7 | Configuration via CLI arguments and an optional config file. CLI arguments override values from the file; a CLI port list replaces the file's list completely (no merging of lists). | M1 | Confirmed |
 | FR-7a | Config file format: TOML. | M1 | Confirmed |
 | FR-7b | Without `--config`, honeyporter reads the default config file if it exists; if it does not exist, it runs with CLI arguments only. Default path: `/etc/honeyporter/honeyporter.toml`. | M1 | Confirmed |
 | FR-7c | The default config path can be changed at compile time via the environment variable `HONEYPORTER_DEFAULT_CONFIG` (read with `option_env!`). | M1 | Confirmed |
