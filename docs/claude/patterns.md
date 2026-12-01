@@ -1,18 +1,35 @@
 <!-- project-onboarding: as-of=2026-12-01 commit=22c6a01 -->
 # Patterns and conventions
 
-No code patterns exist yet (`src/main.rs` is the cargo template). This file records the process conventions that do exist and must be extended with real code patterns (error handling, logging, config access, concurrency model) once they are established. Agreed design decisions (config, logging format, `tokio`) are in `docs/requirements.md`; code-level patterns are still for the user to decide.
+Code patterns established so far come from #3 (CLI and configuration). Extend this file when new patterns appear (logging, concurrency, signal handling). Agreed design decisions (config, logging format, `tokio`) are in `docs/requirements.md`; code-level patterns are still for the user to decide.
 
 ## Code style
 - Rule: default `rustfmt` formatting, clippy-clean code, Rustdoc `///` on public APIs.
 - Reference: `CONTRIBUTING.md` §3 "Make Your Changes".
 - No `rustfmt.toml`/`clippy.toml` exists, so default settings apply.
 
+## CLI definition
+- Rule: CLI is a `clap` derive struct in `src/cli.rs`; option names are fixed by `docs/requirements.md` FR-7e. All options are optional at parse level, validation happens in `Config` (values can also come from the config file).
+- The struct's doc comment is shown by `--help`: keep it user-facing; put developer notes in the module doc (`//!`).
+- Validate value ranges in clap where possible (e.g. `value_parser!(u16).range(1..)` for ports) so error messages are consistent, and repeat the check in `Config` for values from the config file.
+- Reference: `src/cli.rs` `Cli`.
+
+## Configuration and validation
+- Rule: `Config` (`src/config.rs`) is the only validated form of the settings; code outside `cli`/`config` uses `Config`, never `Cli`. Construction validates and returns `Result<Config, ConfigError>`.
+- Reference: `src/config.rs` `Config::from_cli`, `validate_ports`.
+
+## Error handling and exit codes
+- Rule: error types are hand-written enums implementing `Display` + `std::error::Error` (no `thiserror`/`anyhow` so far). Messages are lowercase, name the offending value and, where useful, the option to fix it.
+- `main` prints errors as `error: <message>` on stderr and returns an `ExitCode`. Invalid configuration exits with code 2 (`EXIT_INVALID_CONFIG`), the same code clap uses for invalid arguments.
+- Do not add `#[expect(dead_code)]` for fields that will be used by later issues: derived `PartialEq`/clap code already counts as a read, so the expectation is unfulfilled and fails clippy.
+- Reference: `src/config.rs` `ConfigError`, `src/main.rs` `main`.
+
 ## Changelog
 - Rule: maintain `CHANGELOG.md` in Keep a Changelog 1.0.0 format; new entries go under `## [unreleased]`.
 - Categories: only `### Added`, `### Changed`, `### Fixed`, `### Removed` (decided by user; `Deprecated` and `Security` from Keep a Changelog are not used). Not yet documented for external contributors (see Q12).
 - Every PR adds an entry; only very small changes may skip it, as an exception (decided by user).
-- Reference: `CHANGELOG.md` (entry `- Basic project setup`).
+- Entry style: one line, user-facing, issue number at the end, e.g. `- Command-line options ... (#3)`.
+- Reference: `CHANGELOG.md`.
 
 ## How to …
 
@@ -25,8 +42,10 @@ Derived from `CONTRIBUTING.md` and branch/commit history of issue #1 (`e852151`.
 5. Open a PR against `main`, referencing the issue number.
 
 ## Testing
-- No tests exist. `CONTRIBUTING.md` requires adding/updating tests "if necessary" and running `cargo test`.
-- Assumption for a start: unit tests in `#[cfg(test)] mod tests` inside the module; network tests bind to `127.0.0.1:0` and read the assigned port, never fixed ports.
+- Unit tests live in `#[cfg(test)] mod tests` at the end of each module; test names describe the behavior (`rejects_duplicate_ports`).
+- CLI tests: `Cli::try_parse_from(...)` with a small `parse` helper, `Cli::command().debug_assert()` to validate the definition. Reference: `src/cli.rs` `tests`.
+- Validation tests compare against the exact `ConfigError` variant. Reference: `src/config.rs` `tests`.
+- Network tests (from #6 on) bind to `127.0.0.1:0` and read the assigned port, never fixed or privileged ports.
 
 ## Git conventions
 - Commit messages: imperative, capitalized summary, no trailing period. On an issue-related branch the `#<issue> ` prefix is mandatory (decided by user). Examples:

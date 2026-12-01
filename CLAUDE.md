@@ -3,28 +3,32 @@
 
 Simple TCP honeypot written in Rust (crate/binary name `honeyporter`). It accepts TCP connections on a configurable set of ports, closes them immediately and logs every connection, so that hostile hosts can be banned with `fail2ban` (source: `README.md`, `Cargo.toml` `description`).
 
-**Project state:** greenfield. As of this commit only the project skeleton exists; `src/main.rs` is the cargo "Hello, world!" template. Requirements and design decisions are tracked in `docs/requirements.md` (status per requirement: Confirmed / Proposed / Open). Implement only Confirmed requirements without asking; for Proposed/Open ones, ask or record the decision there.
+**Project state:** early implementation of milestone M1 (GitHub milestone `M1 - Basic Functionality`, issues #3–#16). CLI parsing and configuration validation exist (#3); listeners, logging and packaging follow. Requirements and design decisions are tracked in `docs/requirements.md` (status per requirement: Confirmed / Proposed / Open). Implement only Confirmed requirements without asking; for Proposed/Open ones, ask or record the decision there.
 
 ## Stack
 - Rust, edition 2024, MSRV 1.85 (`Cargo.toml` `rust-version`). Do not use language/std features newer than 1.85. No `rust-toolchain.toml`.
 - Single binary crate, no library target, no workspace.
-- No dependencies yet (`Cargo.toml` `[dependencies]` is empty). Decided: async runtime `tokio` (`docs/requirements.md` NFR-5).
+- Dependencies: `clap` (derive) for the CLI. Decided for later issues: `tokio` (NFR-5), `serde` + `toml` (config file). Check the `rust-version` of new crates (and their dependencies) against the MSRV.
 - Dual license `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`).
 - IDE in use: RustRover (`.idea/` is git-ignored).
 
 ## Commands
 | Purpose | Command | Source | Status |
 |---|---|---|---|
-| Build | `cargo build` | Cargo default | not verified |
-| Run locally | `cargo run -- <args>` | Cargo default | not verified |
-| Test | `cargo test` | `CONTRIBUTING.md` §4 | not verified |
-| Format | `cargo fmt` (check: `cargo fmt --check`) | `CONTRIBUTING.md` §3 | not verified |
-| Lint | `cargo clippy` | `CONTRIBUTING.md` §3 | not verified |
+| Build | `cargo build` | Cargo default | verified (#3) |
+| Run locally | `cargo run -- --port 2323` | Cargo default | verified (#3) |
+| Test | `cargo test` | `CONTRIBUTING.md` §4 | verified (#3) |
+| Format | `cargo fmt` (check: `cargo fmt --check`) | `CONTRIBUTING.md` §3 | verified (#3) |
+| Lint | `cargo clippy --all-targets -- -D warnings` | `CONTRIBUTING.md` §3 | verified (#3) |
+
+Local toolchain is newer than the MSRV (nightly); clippy's `incompatible_msrv` lint uses `rust-version` to flag newer std APIs.
 
 No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests (see Q10).
 
 ## Directory map
-- `src/main.rs` – binary entry point (currently template only)
+- `src/main.rs` – entry point: parse CLI, build `Config`, map errors to exit codes
+- `src/cli.rs` – `clap` derive definition (`Cli`); the struct doc comment is the `--help` text
+- `src/config.rs` – validated runtime configuration (`Config`, `LogTarget`, `ConfigError`)
 - `CHANGELOG.md` – Keep a Changelog format, `[unreleased]` section, categories `Added`/`Changed`/`Fixed`/`Removed` only
 - `CONTRIBUTING.md` – contributor workflow (fork, branch, fmt, clippy, test, PR against `main`)
 
