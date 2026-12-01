@@ -189,7 +189,9 @@ Example `/etc/logrotate.d/honeyporter`:
 }
 ```
 
-If the log file cannot be written (disk full, file removed), honeyporter reports the error on stderr, keeps accepting connections and retries.
+If the log file cannot be written (e.g. disk full, directory removed), honeyporter keeps accepting connections. It reports the problem once on stderr, writes the affected log lines to stderr instead and tries the file again with every new line; once that works, it reports that the file is writable again.
+
+When logging to stdout, `SIGHUP` is ignored.
 
 ## Running as a systemd service
 

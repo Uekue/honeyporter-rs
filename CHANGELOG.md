@@ -13,5 +13,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - TOML configuration file with the keys `ports`, `continue_on_bind_error`, `log_file` and `log_level`; read from `/etc/honeyporter/honeyporter.toml` if it exists (path changeable at build time with `HONEYPORTER_DEFAULT_CONFIG`) or from `--config <PATH>`; command-line options override file values (#4)
 - Listens on the configured TCP ports on all IPv4 addresses, logs every accepted connection as a `CONN` line and closes it immediately without reading or sending data; a port that cannot be bound stops startup with exit code 1 (#6)
 - With `--continue-on-bind-error` (or `continue_on_bind_error = true`), ports that cannot be bound are skipped with a warning; startup still fails with exit code 1 if no port can be bound at all (#7)
+- Log file rotation: `SIGHUP` reopens the log file (`logrotate` `create` mode, `systemctl reload`); `copytruncate` works without a signal. While the log file cannot be written, log lines go to stderr and the service keeps running (#8)
 
 [unreleased]: https://github.com/Uekue/honeyporter-rs/tree/main
