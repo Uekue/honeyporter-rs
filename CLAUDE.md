@@ -44,7 +44,7 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 - Log output is consumed by `fail2ban` regexes: once a log line format exists, treat it as a stable interface; changing it breaks users' filters (Assumption, see Q6).
 - Binding ports < 1024 needs root or `CAP_NET_BIND_SERVICE` on Linux; keep this in mind for defaults, tests and docs (see Q9).
 - Tests must not bind fixed well-known ports; use port `0` (OS-assigned) in tests to avoid conflicts (Assumption, no tests exist yet).
-- `Cargo.lock` is currently untracked; do not add it to commits on your own (see Q2).
+- `Cargo.lock` is versioned (binary crate, decided by user); always commit it together with the `Cargo.toml` change that modifies it.
 - `target/` and `.idea/` are git-ignored; never commit them.
 
 ## Knowledge base

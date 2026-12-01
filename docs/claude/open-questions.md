@@ -1,12 +1,9 @@
 <!-- project-onboarding: as-of=2026-12-01 commit=22c6a01 -->
 # Open questions and assumptions
 
-Answered questions are removed; their numbers are not reused (Q1 answered: knowledge base is versioned, see `CLAUDE.md` "Knowledge base").
-
-### Q2: Should `Cargo.lock` be committed?
-- Context: `Cargo.lock` is untracked (working tree), not ignored by `.gitignore`. For binary crates Cargo recommends committing it.
-- Assumption: it will be committed as part of issue #1.
-- Impact: reproducible builds; whether Claude may include it in commits.
+Answered questions are removed; their numbers are not reused.
+- Q1 answered: knowledge base is versioned, see `CLAUDE.md` "Knowledge base".
+- Q2 answered: `Cargo.lock` is versioned, see `CLAUDE.md` "Don'ts and pitfalls".
 
 ### Q3: Which branch naming scheme is authoritative?
 - Context: `CONTRIBUTING.md` §2 says `feature/your-feature-name`; the actual branch is `M1/#1_project_setup`.
