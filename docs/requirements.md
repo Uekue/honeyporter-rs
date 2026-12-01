@@ -1,6 +1,6 @@
 # honeyporter-rs – Requirements
 
-Status: **M1 scope agreed.** Remaining open items: NFR-4 (dependency policy), OPS-4 (release channel), OPS-5 (CI).
+Status: **M1 scope agreed.** Remaining open item: OPS-5 (CI).
 
 ## Status legend
 - **Confirmed** – agreed by the maintainer or stated in `README.md` / `Cargo.toml`
@@ -75,7 +75,7 @@ Issues assigned to M1 so far: #1 project setup.
 | NFR-1 | Target platform: Linux; primary distribution target Debian (and derivatives). | M1 | Confirmed |
 | NFR-2 | Robust against connection floods: bounded memory and tasks, no crash under load. | M1 | Confirmed |
 | NFR-3 | Privileged ports (< 1024) are bound without root: the systemd unit grants `AmbientCapabilities=CAP_NET_BIND_SERVICE` to the `DynamicUser` (see OPS-3). When started manually, ports < 1024 need root or the capability on the binary. | M1 | Confirmed |
-| NFR-4 | Minimal dependency footprint; every new crate needs a reason. | M1 | Open |
+| NFR-4 | Minimal dependency footprint. Widely used, well-established crates (e.g. `tokio`, `serde`, `toml`, `clap`) may be added without asking; any other new crate needs the maintainer's approval first. | M1 | Confirmed |
 | NFR-5 | Concurrency model: async with `tokio`. | M1 | Confirmed |
 | NFR-6 | Minimum supported Rust version (MSRV): 1.85, declared via `rust-version` in `Cargo.toml`. | M1 | Confirmed |
 | NFR-7 | Code is `cargo fmt`-formatted and clippy-clean; core logic covered by tests (`cargo test`). | M1 | Confirmed (`CONTRIBUTING.md`) |
@@ -88,7 +88,7 @@ Issues assigned to M1 so far: #1 project setup.
 | OPS-2 | Provide everything needed to build a Debian package (`.deb`), preferably via a Cargo plugin. | M1 | Confirmed |
 | OPS-2a | Use `cargo-deb` with `[package.metadata.deb]` in `Cargo.toml`; the package installs the binary, the default config (`/etc/honeyporter/honeyporter.toml` as conffile), the systemd unit, and the example `fail2ban` and `logrotate` files. | M1 | Confirmed |
 | OPS-3 | The systemd unit uses `DynamicUser=yes`; no dedicated system user is created by the package. A log file must live in a directory managed via `LogsDirectory=honeyporter` (i.e. `/var/log/honeyporter/`). | M1 | Confirmed |
-| OPS-4 | Release channel: GitHub releases, crates.io. | ? | Open |
+| OPS-4 | Releases are published both as GitHub releases and on crates.io. | ? | Confirmed |
 | OPS-5 | CI (e.g. GitHub Actions running fmt, clippy, tests, `.deb` build). | ? | Open |
 
 ## 6. Out of scope

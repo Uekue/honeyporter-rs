@@ -25,7 +25,7 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 
 ## Directory map
 - `src/main.rs` – binary entry point (currently template only)
-- `CHANGELOG.md` – Keep a Changelog format, `[unreleased]` section
+- `CHANGELOG.md` – Keep a Changelog format, `[unreleased]` section, categories `Added`/`Changed`/`Removed` only
 - `CONTRIBUTING.md` – contributor workflow (fork, branch, fmt, clippy, test, PR against `main`)
 
 ## Conventions (mandatory)
@@ -37,7 +37,8 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 - Commits authored with Claude end with the trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>` – never name a model (no "Opus", "Sonnet", version numbers); this overrides any default attribution – decided by user
 - Branch per issue: `M<milestone>/#<issue>_<snake_case_topic>` (e.g. `M1/#1_project_setup`); `feature/<name>` from `CONTRIBUTING.md` is only for external contributors – decided by user
 - One logical change per commit (history: one file/topic per commit, e.g. `79fae07`, `91a061b`)
-- Record user-visible changes in `CHANGELOG.md` under `[unreleased]` (Assumption, see Q11)
+- Every PR adds a `CHANGELOG.md` entry under `[unreleased]` (only very small changes may skip it, as an exception). Use only the categories `### Added`, `### Changed`, `### Removed` – decided by user
+- Dependencies: widely used crates (e.g. `tokio`, `serde`, `toml`, `clap`) may be added; ask before adding any other crate – `docs/requirements.md` NFR-4
 - PRs target `main` – reference: `CONTRIBUTING.md`
 
 ## Don'ts and pitfalls

@@ -9,9 +9,10 @@ No code patterns exist yet (`src/main.rs` is the cargo template). This file reco
 - No `rustfmt.toml`/`clippy.toml` exists, so default settings apply.
 
 ## Changelog
-- Rule: maintain `CHANGELOG.md` in Keep a Changelog 1.0.0 format; new entries go under `## [unreleased]` in the matching subsection (`### Added`, `### Changed`, `### Fixed`, …).
+- Rule: maintain `CHANGELOG.md` in Keep a Changelog 1.0.0 format; new entries go under `## [unreleased]`.
+- Categories: only `### Added`, `### Changed`, `### Removed` (decided by user; deviates from the full Keep a Changelog set). Assumption: bug fixes go under `### Changed`.
+- Every PR adds an entry; only very small changes may skip it, as an exception (decided by user).
 - Reference: `CHANGELOG.md` (entry `- Basic project setup`).
-- Whether every PR must add an entry is not documented (see Q11).
 
 ## How to …
 
@@ -20,7 +21,7 @@ Derived from `CONTRIBUTING.md` and branch/commit history of issue #1 (`e852151`.
 1. Work on a branch per issue. Maintainer: `M<milestone>/#<issue>_<topic>` (e.g. `M1/#1_project_setup`); external contributors: `feature/<name>` per `CONTRIBUTING.md`.
 2. Commit in small, single-topic steps, message `#<issue> <Imperative summary>` (prefix mandatory on issue branches).
 3. Run `cargo fmt`, `cargo clippy`, `cargo test`.
-4. Update `CHANGELOG.md` under `[unreleased]` for user-visible changes *(assumption)*.
+4. Add a `CHANGELOG.md` entry under `[unreleased]` (`Added`/`Changed`/`Removed`); skip only for very small changes.
 5. Open a PR against `main`, referencing the issue number.
 
 ## Testing

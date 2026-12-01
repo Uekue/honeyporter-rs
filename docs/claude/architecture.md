@@ -34,7 +34,7 @@ Only completed handshakes are logged (userspace `accept`), not half-open SYN sca
 
 ## Deployment topology
 - Planned for M1: Linux service under systemd, distributed as Debian package built with `cargo-deb` (proposed), see `docs/requirements.md` section 5. Nothing exists yet; no CI (see Q10).
-- Distribution channel: GitHub repository `Uekue/honeyporter-rs` (`Cargo.toml` `repository`). `Cargo.toml` has `keywords`/`categories` set, suggesting a crates.io release is intended *(assumption)*.
+- Distribution: GitHub releases and crates.io (`docs/requirements.md` OPS-4); source on GitHub `Uekue/honeyporter-rs` (`Cargo.toml` `repository`).
 
 ## Configuration
 - CLI arguments plus an optional TOML config file; CLI overrides file values. Default path `/etc/honeyporter/honeyporter.toml`, changeable at compile time via env var (`docs/requirements.md` FR-7–FR-7f).
