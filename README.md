@@ -141,7 +141,7 @@ honeyporter writes one shared log for connections and operational messages. Ever
 
 ```
 2026-12-01T10:14:59Z INFO listening on 0.0.0.0:23
-2026-12-01T10:15:00Z WARN skipping port 2323: address already in use
+2026-12-01T10:15:00Z WARN skipping port 2323: cannot listen on 0.0.0.0:2323: Address already in use (os error 98)
 2026-12-01T10:15:03Z CONN src_ip=192.168.1.50 src_port=51234 dst_ip=192.168.1.10 dst_port=23
 ```
 

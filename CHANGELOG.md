@@ -12,5 +12,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Shared log for connection events and operational messages with `tracing`: one line per event, connection events labelled `CONN` and always logged, control characters escaped; lines are never dropped under load (#17)
 - TOML configuration file with the keys `ports`, `continue_on_bind_error`, `log_file` and `log_level`; read from `/etc/honeyporter/honeyporter.toml` if it exists (path changeable at build time with `HONEYPORTER_DEFAULT_CONFIG`) or from `--config <PATH>`; command-line options override file values (#4)
 - Listens on the configured TCP ports on all IPv4 addresses, logs every accepted connection as a `CONN` line and closes it immediately without reading or sending data; a port that cannot be bound stops startup with exit code 1 (#6)
+- With `--continue-on-bind-error` (or `continue_on_bind_error = true`), ports that cannot be bound are skipped with a warning; startup still fails with exit code 1 if no port can be bound at all (#7)
 
 [unreleased]: https://github.com/Uekue/honeyporter-rs/tree/main
