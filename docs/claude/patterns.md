@@ -17,7 +17,9 @@ Code patterns established so far come from #3 (CLI and configuration). Extend th
 
 ## Configuration and validation
 - Rule: `Config` (`src/config.rs`) is the only validated form of the settings; code outside `cli`/`config` uses `Config`, never `Cli`. Construction validates and returns `Result<Config, ConfigError>`.
-- Reference: `src/config.rs` `Config::from_cli`, `validate_ports`.
+- Sources: `Config::load(cli)` reads the file (`config_file::load`) and calls `Config::from_sources(cli, file)`, which merges with `cli_value.or(file_value).unwrap_or(default)` and validates afterwards. A CLI port list replaces the file list.
+- New setting checklist: field in `Cli` (as `Option` or flag pair), key in `FileConfig` (`Option`, `deny_unknown_fields` stays), merge in `from_sources`, field in `Config`, README options table and TOML example, requirements FR-7e.
+- Reference: `src/config.rs` `Config::load`, `Config::from_sources`, `validate_ports`; `src/config_file.rs` `load_from`.
 
 ## Error handling and exit codes
 - Rule: error types are hand-written enums implementing `Display` + `std::error::Error` (no `thiserror`/`anyhow` so far). Messages are lowercase, name the offending value and, where useful, the option to fix it.
@@ -52,7 +54,8 @@ Derived from `CONTRIBUTING.md` and branch/commit history of issue #1 (`e852151`.
 ## Testing
 - Unit tests live in `#[cfg(test)] mod tests` at the end of each module; test names describe the behavior (`rejects_duplicate_ports`).
 - CLI tests: `Cli::try_parse_from(...)` with a small `parse` helper, `Cli::command().debug_assert()` to validate the definition. Reference: `src/cli.rs` `tests`.
-- Validation tests compare against the exact `ConfigError` variant. Reference: `src/config.rs` `tests`.
+- Validation tests match the exact `ConfigError` variant with `matches!` (`ConfigError` holds `io::Error` and is not `PartialEq`). Reference: `src/config.rs` `tests`.
+- File tests use a small `TempFile` helper (unique path in `std::env::temp_dir()`, removed on drop) and `load_from` with an explicit default path. Reference: `src/config_file.rs` `tests`.
 - Logging tests: `capture(level, seconds, || ...)` runs code under a scoped subscriber with an in-memory `Buffer` and a fixed `Clock`, then compares exact lines. Backpressure test uses a `GatedWriter` that blocks until opened. Reference: `src/logging.rs` `tests`.
 - Network tests (from #6 on) bind to `127.0.0.1:0` and read the assigned port, never fixed or privileged ports.
 
