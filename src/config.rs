@@ -6,13 +6,31 @@ use std::path::PathBuf;
 
 use crate::cli::Cli;
 
-/// Destination of the connection log.
+/// Destination of the log (connection events and operational messages).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LogTarget {
     /// Write to standard output (default).
     Stdout,
     /// Append to the given file.
     File(PathBuf),
+}
+
+/// Level of operational log messages (startup, warnings, errors).
+///
+/// Connection events are always logged, independent of this level.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum LogLevel {
+    /// Errors only.
+    Error,
+    /// Warnings and errors.
+    Warn,
+    /// Informational messages, warnings and errors (default).
+    #[default]
+    Info,
+    /// Additional debug messages.
+    Debug,
+    /// All messages, including traces.
+    Trace,
 }
 
 /// Validated runtime configuration.
@@ -25,8 +43,10 @@ pub struct Config {
     pub ports: Vec<u16>,
     /// Skip ports that cannot be bound instead of exiting.
     pub continue_on_bind_error: bool,
-    /// Destination of the connection log.
+    /// Destination of the log.
     pub log_target: LogTarget,
+    /// Level of operational log messages.
+    pub log_level: LogLevel,
 }
 
 /// Reasons why a configuration is invalid.
@@ -66,6 +86,7 @@ impl Config {
     /// or contains a port more than once.
     pub fn from_cli(cli: Cli) -> Result<Self, ConfigError> {
         validate_ports(&cli.ports)?;
+        let log_level = cli.log_level().unwrap_or_default();
         let log_target = match cli.log_file {
             Some(path) => LogTarget::File(path),
             None => LogTarget::Stdout,
@@ -74,6 +95,7 @@ impl Config {
             ports: cli.ports,
             continue_on_bind_error: cli.continue_on_bind_error,
             log_target,
+            log_level,
         })
     }
 }
@@ -115,6 +137,7 @@ mod tests {
                 ports: vec![23, 2323],
                 continue_on_bind_error: false,
                 log_target: LogTarget::Stdout,
+                log_level: LogLevel::Info,
             }
         );
     }
@@ -132,6 +155,15 @@ mod tests {
             config.log_target,
             LogTarget::File(PathBuf::from("/var/log/honeyporter/honeyporter.log"))
         );
+    }
+
+    #[test]
+    fn takes_over_log_level() {
+        let cli = Cli {
+            quiet: 2,
+            ..cli_with_ports(&[23])
+        };
+        assert_eq!(Config::from_cli(cli).unwrap().log_level, LogLevel::Error);
     }
 
     #[test]

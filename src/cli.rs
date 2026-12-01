@@ -6,7 +6,9 @@
 
 use std::path::PathBuf;
 
-use clap::Parser;
+use clap::{ArgAction, Parser};
+
+use crate::config::LogLevel;
 
 /// Simple TCP honeypot: accepts connections on the configured ports, closes
 /// them immediately and logs every connection for fail2ban.
@@ -22,13 +24,39 @@ pub struct Cli {
     #[arg(long)]
     pub continue_on_bind_error: bool,
 
-    /// Write the connection log to this file instead of stdout.
+    /// Write the log to this file instead of stdout.
     #[arg(long, value_name = "PATH")]
     pub log_file: Option<PathBuf>,
 
     /// Read this configuration file instead of the default one.
     #[arg(long, value_name = "PATH")]
     pub config: Option<PathBuf>,
+
+    /// Show more log messages (-v: debug, -vv: trace). Connection events are
+    /// always logged.
+    #[arg(short, long, action = ArgAction::Count, conflicts_with = "quiet")]
+    pub verbose: u8,
+
+    /// Show fewer log messages (-q: warnings and errors, -qq: errors only).
+    /// Connection events are always logged.
+    #[arg(short, long, action = ArgAction::Count)]
+    pub quiet: u8,
+}
+
+impl Cli {
+    /// Log level selected with `-v`/`-q`, or `None` if neither was given.
+    ///
+    /// Repeating an option beyond the last level keeps that level
+    /// (`-vvv` is the same as `-vv`).
+    pub fn log_level(&self) -> Option<LogLevel> {
+        match (self.verbose, self.quiet) {
+            (0, 0) => None,
+            (1, _) => Some(LogLevel::Debug),
+            (2.., _) => Some(LogLevel::Trace),
+            (0, 1) => Some(LogLevel::Warn),
+            (0, 2..) => Some(LogLevel::Error),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -52,6 +80,7 @@ mod tests {
         assert!(!cli.continue_on_bind_error);
         assert_eq!(cli.log_file, None);
         assert_eq!(cli.config, None);
+        assert_eq!(cli.log_level(), None);
     }
 
     #[test]
@@ -93,6 +122,32 @@ mod tests {
     }
 
     #[test]
+    fn verbose_and_quiet_select_log_level() {
+        let cases = [
+            ("-v", LogLevel::Debug),
+            ("-vv", LogLevel::Trace),
+            ("-vvv", LogLevel::Trace),
+            ("-q", LogLevel::Warn),
+            ("-qq", LogLevel::Error),
+            ("-qqq", LogLevel::Error),
+        ];
+        for (arg, expected) in cases {
+            assert_eq!(parse(&[arg]).unwrap().log_level(), Some(expected), "{arg}");
+        }
+    }
+
+    #[test]
+    fn long_forms_can_be_repeated() {
+        let cli = parse(&["--verbose", "--verbose"]).unwrap();
+        assert_eq!(cli.log_level(), Some(LogLevel::Trace));
+    }
+
+    #[test]
+    fn rejects_verbose_together_with_quiet() {
+        assert!(parse(&["-v", "-q"]).is_err());
+    }
+
+    #[test]
     fn help_documents_all_options() {
         let help = Cli::command().render_long_help().to_string();
         for option in [
@@ -100,6 +155,8 @@ mod tests {
             "--continue-on-bind-error",
             "--log-file",
             "--config",
+            "--verbose",
+            "--quiet",
         ] {
             assert!(help.contains(option), "help is missing {option}");
         }
