@@ -16,10 +16,9 @@
 //! no line is ever dropped (backpressure).
 
 use std::fmt::{self, Write as _};
-use std::fs::{File, OpenOptions};
 use std::io;
 use std::net::SocketAddr;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::SystemTime;
 
 use time::OffsetDateTime;
@@ -34,6 +33,7 @@ use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::{Layer, filter};
 
 use crate::config::{Config, LogLevel, LogTarget};
+use crate::log_file::{ReopenHandle, ReopenableFile};
 
 /// Target that marks connection events.
 ///
@@ -107,28 +107,36 @@ impl std::error::Error for LogInitError {
     }
 }
 
+/// Handles of the installed logger.
+pub struct Logging {
+    /// Must be kept alive until the program exits; dropping it flushes the
+    /// lines that are still queued.
+    pub guard: WorkerGuard,
+    /// Requests a reopen of the log file (on `SIGHUP`); `None` when logging
+    /// to stdout.
+    pub reopen: Option<ReopenHandle>,
+}
+
 /// Installs the global logger according to `config`.
-///
-/// The returned guard must be kept alive until the program exits; dropping it
-/// flushes the lines that are still queued.
 ///
 /// # Errors
 ///
 /// Returns [`LogInitError::OpenLogFile`] if the configured log file cannot be
 /// opened for appending.
-pub fn init(config: &Config) -> Result<WorkerGuard, LogInitError> {
+pub fn init(config: &Config) -> Result<Logging, LogInitError> {
     let builder = NonBlockingBuilder::default()
         .lossy(false)
         .buffered_lines_limit(QUEUE_CAPACITY)
         .thread_name("honeyporter-log");
-    let (writer, guard) = match &config.log_target {
-        LogTarget::Stdout => builder.finish(io::stdout()),
+    let ((writer, guard), reopen) = match &config.log_target {
+        LogTarget::Stdout => (builder.finish(io::stdout()), None),
         LogTarget::File(path) => {
-            let file = open_append(path).map_err(|source| LogInitError::OpenLogFile {
-                path: path.clone(),
-                source,
-            })?;
-            builder.finish(file)
+            let (file, reopen) =
+                ReopenableFile::open(path).map_err(|source| LogInitError::OpenLogFile {
+                    path: path.clone(),
+                    source,
+                })?;
+            (builder.finish(file), Some(reopen))
         }
     };
     tracing::subscriber::set_global_default(subscriber(
@@ -137,15 +145,7 @@ pub fn init(config: &Config) -> Result<WorkerGuard, LogInitError> {
         LineFormat::default(),
     ))
     .map_err(|_| LogInitError::AlreadyInitialized)?;
-    Ok(guard)
-}
-
-/// Opens `path` for appending, creating it if necessary.
-///
-/// Append mode keeps working when `logrotate` truncates the file
-/// (`copytruncate`).
-fn open_append(path: &Path) -> io::Result<File> {
-    OpenOptions::new().create(true).append(true).open(path)
+    Ok(Logging { guard, reopen })
 }
 
 /// Builds the subscriber: line format, level filter with the `CONN` exception,
