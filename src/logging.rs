@@ -18,6 +18,7 @@
 use std::fmt::{self, Write as _};
 use std::fs::{File, OpenOptions};
 use std::io;
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -40,6 +41,31 @@ use crate::config::{Config, LogLevel, LogTarget};
 /// Emit them at level `ERROR` so that they also survive static or global level
 /// limits; the level itself is not shown.
 pub const CONN_TARGET: &str = "honeyporter::conn";
+
+/// Logs an accepted connection as a `CONN` line.
+///
+/// `peer` is the address of the connecting host, `local` the address the
+/// connection was accepted on. The fields are written in this fixed order:
+///
+/// ```text
+/// 2026-12-01T10:15:03Z CONN src_ip=192.168.1.50 src_port=51234 dst_ip=192.168.1.10 dst_port=23
+/// ```
+///
+/// The order is a stable interface for fail2ban: new fields may only be added
+/// at the end. IPv4-mapped IPv6 addresses (`::ffff:192.168.1.50`) are written
+/// as plain IPv4 addresses.
+#[cfg_attr(not(test), expect(dead_code, reason = "called by the listeners (#6)"))]
+pub fn log_connection(peer: SocketAddr, local: SocketAddr) {
+    // Level ERROR is only the transport level: it survives every static or
+    // global level limit. The formatter prints `CONN` instead.
+    tracing::error!(
+        target: CONN_TARGET,
+        src_ip = %peer.ip().to_canonical(),
+        src_port = peer.port(),
+        dst_ip = %local.ip().to_canonical(),
+        dst_port = local.port(),
+    );
+}
 
 /// Label printed instead of the level for connection events.
 const CONN_LABEL: &str = "CONN";
@@ -269,7 +295,7 @@ fn push_escaped(out: &mut String, value: fmt::Arguments<'_>) {
 mod tests {
     use super::*;
     use std::io::Write;
-    use std::net::{IpAddr, Ipv4Addr};
+    use std::net::IpAddr;
     use std::sync::{Arc, Condvar, Mutex};
     use std::thread;
     use std::time::{Duration, UNIX_EPOCH};
@@ -313,16 +339,23 @@ mod tests {
         buffer.contents()
     }
 
-    fn log_connection() {
-        let peer = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 50));
-        let local = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 10));
-        tracing::error!(
-            target: CONN_TARGET,
-            src_ip = %peer,
-            src_port = 51234_u16,
-            dst_ip = %local,
-            dst_port = 23_u16,
-        );
+    fn addr(text: &str) -> SocketAddr {
+        text.parse().unwrap()
+    }
+
+    fn log_example_connection() {
+        log_connection(addr("192.168.1.50:51234"), addr("192.168.1.10:23"));
+    }
+
+    /// Extracts the address that the planned fail2ban filter would ban from
+    /// `line`. The filter must be anchored directly after the timestamp
+    /// (`^<timestamp> CONN src_ip=<HOST> `); an unanchored pattern would also
+    /// match `CONN src_ip=...` inside an operational message.
+    fn banned_host(line: &str) -> Option<IpAddr> {
+        let (_timestamp, rest) = line.split_once(' ')?;
+        let rest = rest.strip_prefix("CONN src_ip=")?;
+        let (host, _) = rest.split_once(' ')?;
+        host.parse().ok()
     }
 
     #[test]
@@ -344,9 +377,37 @@ mod tests {
     #[test]
     fn formats_connection_events() {
         assert_eq!(
-            capture(LogLevel::Info, TIMESTAMP, log_connection),
+            capture(LogLevel::Info, TIMESTAMP, log_example_connection),
             "2026-12-01T10:15:03Z CONN src_ip=192.168.1.50 src_port=51234 dst_ip=192.168.1.10 dst_port=23\n"
         );
+    }
+
+    #[test]
+    fn writes_ipv6_addresses_and_unmaps_ipv4_mapped_addresses() {
+        assert_eq!(
+            capture(LogLevel::Info, TIMESTAMP, || {
+                log_connection(addr("[2001:db8::50]:51234"), addr("[2001:db8::10]:23"));
+                log_connection(
+                    addr("[::ffff:192.168.1.50]:51234"),
+                    addr("[::ffff:192.168.1.10]:23"),
+                );
+            }),
+            "2026-12-01T10:15:03Z CONN src_ip=2001:db8::50 src_port=51234 dst_ip=2001:db8::10 dst_port=23\n\
+             2026-12-01T10:15:03Z CONN src_ip=192.168.1.50 src_port=51234 dst_ip=192.168.1.10 dst_port=23\n"
+        );
+    }
+
+    #[test]
+    fn connection_lines_match_the_planned_fail2ban_filter() {
+        for (peer, expected) in [
+            ("192.168.1.50:51234", "192.168.1.50"),
+            ("[2001:db8::50]:51234", "2001:db8::50"),
+        ] {
+            let log = capture(LogLevel::Info, TIMESTAMP, || {
+                log_connection(addr(peer), addr("192.168.1.10:23"));
+            });
+            assert_eq!(banned_host(&log), Some(expected.parse().unwrap()), "{log}");
+        }
     }
 
     #[test]
@@ -363,7 +424,7 @@ mod tests {
     fn connection_events_ignore_the_log_level() {
         let log = capture(LogLevel::Error, TIMESTAMP, || {
             tracing::warn!("hidden warning");
-            log_connection();
+            log_example_connection();
             // Also at a low internal level, the CONN target is never filtered.
             tracing::trace!(target: CONN_TARGET, src_ip = "192.168.1.51");
         });
@@ -400,7 +461,7 @@ mod tests {
     #[test]
     fn operational_messages_never_get_the_conn_label() {
         let log = capture(LogLevel::Trace, TIMESTAMP, || {
-            tracing::error!("CONN src_ip=203.0.113.9");
+            tracing::error!("CONN src_ip=203.0.113.9 forged");
             tracing::warn!(src_ip = "203.0.113.9", "unexpected peer");
             tracing::info!(target: "honeyporter::conn::other", "similar target");
         });
@@ -408,6 +469,7 @@ mod tests {
         for line in log.lines() {
             assert_ne!(line.split(' ').nth(1), Some(CONN_LABEL), "{line}");
         }
+        assert!(log.lines().all(|line| banned_host(line).is_none()), "{log}");
     }
 
     #[test]

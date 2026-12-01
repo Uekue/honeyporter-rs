@@ -50,7 +50,7 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 ## Don'ts and pitfalls
 - Never write code or text that implies the honeypot completes more than a TCP accept + close (no banners, no payload handling) unless an issue asks for it – the purpose is logging connections for `fail2ban`.
 - Log output is consumed by `fail2ban` regexes: the `CONN` line format (`docs/requirements.md` FR-5, FR-17) is a stable interface. Only append new fields at the end; never rename, reorder or remove fields.
-- Connection events must always reach the log: emit them only via `CONN_TARGET` at level `ERROR`, never filter or relabel this target, never enable `tracing`'s `max_level_off`/`release_max_level_off` features. Only `CONN_TARGET` events may carry the `CONN` label.
+- Connection events must always reach the log: emit them only via `logging::log_connection` (target `CONN_TARGET`, level `ERROR`), never filter or relabel this target, never enable `tracing`'s `max_level_off`/`release_max_level_off` features. Only `CONN_TARGET` events may carry the `CONN` label.
 - Do not use `println!`/`eprintln!` for messages once the logger is running; use `tracing` macros. `eprintln!` is only for errors before `logging::init` and inside the log writer itself.
 - Binding ports < 1024 needs root or `CAP_NET_BIND_SERVICE` on Linux; the systemd unit uses `DynamicUser=yes` plus `AmbientCapabilities=CAP_NET_BIND_SERVICE` (`docs/requirements.md` NFR-3). Tests must never need privileged ports.
 - Tests must not bind fixed well-known ports; use port `0` (OS-assigned) in tests to avoid conflicts (Assumption, no tests exist yet).
