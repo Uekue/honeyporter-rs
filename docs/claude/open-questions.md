@@ -4,11 +4,7 @@
 Answered questions are removed; their numbers are not reused.
 - Q1 answered: knowledge base is versioned, see `CLAUDE.md` "Knowledge base".
 - Q2 answered: `Cargo.lock` is versioned, see `CLAUDE.md` "Don'ts and pitfalls".
-
-### Q3: Which branch naming scheme is authoritative?
-- Context: `CONTRIBUTING.md` §2 says `feature/your-feature-name`; the actual branch is `M1/#1_project_setup`.
-- Assumption: `M<milestone>/#<issue>_<topic>` for the maintainer, `feature/...` for external contributors.
-- Impact: branch names Claude proposes; possibly a CONTRIBUTING update.
+- Q3 answered: maintainer branches `M<milestone>/#<issue>_<topic>`, external contributors `feature/<name>`, see `docs/claude/patterns.md` "Git conventions".
 
 ### Q4: Is the `#<issue>` prefix in commit messages mandatory?
 - Context: all commits since `e852151` use it; the example in `CONTRIBUTING.md` ("Commit Guidelines") does not.

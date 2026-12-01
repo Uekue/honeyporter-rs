@@ -17,7 +17,7 @@ No code patterns exist yet (`src/main.rs` is the cargo template). This file reco
 
 ### How to make a change (contribution workflow)
 Derived from `CONTRIBUTING.md` and branch/commit history of issue #1 (`e852151`..`22c6a01`).
-1. Work on a branch per issue. Observed name: `M1/#1_project_setup` (CONTRIBUTING suggests `feature/<name>`; see Q3).
+1. Work on a branch per issue. Maintainer: `M<milestone>/#<issue>_<topic>` (e.g. `M1/#1_project_setup`); external contributors: `feature/<name>` per `CONTRIBUTING.md`.
 2. Commit in small, single-topic steps, message `#<issue> <Imperative summary>`.
 3. Run `cargo fmt`, `cargo clippy`, `cargo test`.
 4. Update `CHANGELOG.md` under `[unreleased]` for user-visible changes *(assumption)*.
@@ -33,5 +33,8 @@ Derived from `CONTRIBUTING.md` and branch/commit history of issue #1 (`e852151`.
   - `#1 Add .idea directory to .gitignore` (`e852151`)
   - `CONTRIBUTING.md` example without prefix: `Add support for HTTP-Banner` (see Q4)
 - Co-author trailer for commits created with Claude: `Co-Authored-By: Claude Code <noreply@anthropic.com>`, without any model name or version (decided by user, 2026-12-01).
-- Branches: observed `M1/#1_project_setup` (pattern presumably `M<milestone>/#<issue>_<snake_case_topic>` *(assumption)*); `CONTRIBUTING.md` documents `feature/your-feature-name` (see Q3).
+- Branches (decided by user):
+  - Maintainer: `M<milestone>/#<issue>_<snake_case_topic>`, e.g. `M1/#1_project_setup`.
+  - External contributors (forks): `feature/<name>` as documented in `CONTRIBUTING.md` §2.
+  - Claude works for the maintainer, so use the maintainer scheme.
 - Default branch: `main` (`origin/main`).
