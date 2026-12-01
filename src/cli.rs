@@ -21,8 +21,13 @@ pub struct Cli {
     pub ports: Vec<u16>,
 
     /// Skip ports that cannot be bound instead of exiting.
-    #[arg(long)]
+    #[arg(long, conflicts_with = "halt_on_bind_error")]
     pub continue_on_bind_error: bool,
+
+    /// Exit if a port cannot be bound (default). Overrides
+    /// `continue_on_bind_error = true` from the configuration file.
+    #[arg(long)]
+    pub halt_on_bind_error: bool,
 
     /// Write the log to this file instead of stdout.
     #[arg(long, value_name = "PATH")]
@@ -44,6 +49,16 @@ pub struct Cli {
 }
 
 impl Cli {
+    /// Bind error behavior selected with `--continue-on-bind-error` or
+    /// `--halt-on-bind-error`, or `None` if neither was given.
+    pub fn continue_on_bind_error(&self) -> Option<bool> {
+        match (self.continue_on_bind_error, self.halt_on_bind_error) {
+            (true, _) => Some(true),
+            (false, true) => Some(false),
+            (false, false) => None,
+        }
+    }
+
     /// Log level selected with `-v`/`-q`, or `None` if neither was given.
     ///
     /// Repeating an option beyond the last level keeps that level
@@ -77,7 +92,7 @@ mod tests {
     fn defaults_without_arguments() {
         let cli = parse(&[]).unwrap();
         assert!(cli.ports.is_empty());
-        assert!(!cli.continue_on_bind_error);
+        assert_eq!(cli.continue_on_bind_error(), None);
         assert_eq!(cli.log_file, None);
         assert_eq!(cli.config, None);
         assert_eq!(cli.log_level(), None);
@@ -98,7 +113,7 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(cli.ports, vec![23, 2323]);
-        assert!(cli.continue_on_bind_error);
+        assert_eq!(cli.continue_on_bind_error(), Some(true));
         assert_eq!(
             cli.log_file,
             Some(PathBuf::from("/var/log/honeyporter/honeyporter.log"))
@@ -119,6 +134,17 @@ mod tests {
     #[test]
     fn rejects_non_numeric_port() {
         assert!(parse(&["--port", "telnet"]).is_err());
+    }
+
+    #[test]
+    fn halt_on_bind_error_selects_halting() {
+        let cli = parse(&["--halt-on-bind-error"]).unwrap();
+        assert_eq!(cli.continue_on_bind_error(), Some(false));
+    }
+
+    #[test]
+    fn rejects_continue_together_with_halt() {
+        assert!(parse(&["--continue-on-bind-error", "--halt-on-bind-error"]).is_err());
     }
 
     #[test]
@@ -153,6 +179,7 @@ mod tests {
         for option in [
             "--port",
             "--continue-on-bind-error",
+            "--halt-on-bind-error",
             "--log-file",
             "--config",
             "--verbose",

@@ -86,6 +86,7 @@ impl Config {
     /// or contains a port more than once.
     pub fn from_cli(cli: Cli) -> Result<Self, ConfigError> {
         validate_ports(&cli.ports)?;
+        let continue_on_bind_error = cli.continue_on_bind_error().unwrap_or(false);
         let log_level = cli.log_level().unwrap_or_default();
         let log_target = match cli.log_file {
             Some(path) => LogTarget::File(path),
@@ -93,7 +94,7 @@ impl Config {
         };
         Ok(Self {
             ports: cli.ports,
-            continue_on_bind_error: cli.continue_on_bind_error,
+            continue_on_bind_error,
             log_target,
             log_level,
         })
@@ -155,6 +156,15 @@ mod tests {
             config.log_target,
             LogTarget::File(PathBuf::from("/var/log/honeyporter/honeyporter.log"))
         );
+    }
+
+    #[test]
+    fn halt_on_bind_error_keeps_default() {
+        let cli = Cli {
+            halt_on_bind_error: true,
+            ..cli_with_ports(&[23])
+        };
+        assert!(!Config::from_cli(cli).unwrap().continue_on_bind_error);
     }
 
     #[test]
