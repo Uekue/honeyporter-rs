@@ -21,7 +21,7 @@ Code patterns established so far come from #3 (CLI and configuration). Extend th
 
 ## Error handling and exit codes
 - Rule: error types are hand-written enums implementing `Display` + `std::error::Error` (no `thiserror`/`anyhow` so far). Messages are lowercase, name the offending value and, where useful, the option to fix it.
-- `main` prints errors as `error: <message>` on stderr and returns an `ExitCode`. Invalid configuration exits with code 2 (`EXIT_INVALID_CONFIG`), the same code clap uses for invalid arguments; other startup errors exit with code 1 (`EXIT_STARTUP_ERROR`, FR-18 proposed).
+- `main` prints errors as `error: <message>` on stderr and returns an `ExitCode`. Invalid configuration exits with code 2 (`EXIT_INVALID_CONFIG`), the same code clap uses for invalid arguments; other startup errors exit with code 1 (`EXIT_STARTUP_ERROR`, FR-18).
 - Do not add `#[expect(dead_code)]` for fields that will be used by later issues: derived `PartialEq`/clap code already counts as a read, so the expectation is unfulfilled and fails clippy.
 - Reference: `src/config.rs` `ConfigError`, `src/main.rs` `main`.
 
