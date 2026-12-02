@@ -191,6 +191,8 @@ Example `/etc/logrotate.d/honeyporter`:
 
 If the log file cannot be written (e.g. disk full, directory removed), honeyporter keeps accepting connections. It reports the problem once on stderr, writes the affected log lines to stderr instead and tries the file again with every new line; once that works, it reports that the file is writable again.
 
+If the log file is moved or deleted by other means than the `logrotate` setups above, send `SIGHUP` (`systemctl reload honeyporter`) afterwards. Until then, honeyporter keeps writing to the old, no longer visible file, and fail2ban does not see those lines.
+
 When logging to stdout, `SIGHUP` is ignored.
 
 ## Running as a systemd service
