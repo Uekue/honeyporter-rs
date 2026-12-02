@@ -53,7 +53,7 @@ Stop honeyporter with `kill -TERM $PID`; it must exit with code 0.
 | 1 port, 50 threads, log file | 100 000 | 33 000/s | 0 | 100 000 | 4.5 → 4.6 MB | 10 → 10 | 11 → 11 | 14 110 |
 | 2 ports, 2 × 200 threads, stdout to file | 400 000 | 32 600/s | 93 (read timeout) | 400 000 | → 4.9 MB | 10 | 11 | 28 199 |
 
-In the second run, the listen backlog overflowed at times (`TcpExtListenOverflows`): the kernel then drops the final ACK of the handshake and the connection is accepted later, after the client retransmits. 93 clients gave up after their 5 s read timeout, but all 400 000 connections were accepted and logged. A real attacker retries anyway (see FR-16).
+In the second run, the listen backlog overflowed at times (`TcpExtListenOverflows`): the kernel then drops the final ACK of the handshake and the connection is accepted later, after the client retransmits. 93 clients gave up after their 5 s read timeout, but all 400 000 connections were accepted and logged. A real attacker retries anyway (see FR-16). Therefore the listen backlog stays at `tokio`'s default of 1024 (NFR-2a).
 
 ## Connections reset before they are accepted
 
