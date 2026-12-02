@@ -18,5 +18,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Accept errors never stop a listener: errors of a single connection are retried immediately and logged only at `DEBUG`; other errors (e.g. too many open files) pause accepting for 100 ms and are logged when they start, at most once a minute while they last, and when accepting works again (#10)
 - Load test client (`examples/load_test.rs`) and procedure with results in `docs/load-test.md` (#10)
 - Example `fail2ban` filter and jails in `contrib/fail2ban/` for journald and log file; the filter only matches `CONN` lines and the journald jail only trusts entries of `honeyporter.service`; commented ban actions drop packets silently or also block Docker containers (#11)
+- systemd unit `contrib/systemd/honeyporter.service`: runs as a temporary unprivileged user (`DynamicUser=yes`) that may bind ports below 1024 (`CAP_NET_BIND_SERVICE`), provides `/var/log/honeyporter/` for the log file, reopens the log file on `systemctl reload`, restarts on failure except for an invalid configuration (exit code 2) and restricts the service with systemd sandboxing options (#12)
 
 [unreleased]: https://github.com/Uekue/honeyporter-rs/tree/main
