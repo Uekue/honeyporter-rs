@@ -23,7 +23,7 @@ Code patterns established so far come from #3 (CLI and configuration). Extend th
 
 ## Error handling and exit codes
 - Rule: error types are hand-written enums implementing `Display` + `std::error::Error` (no `thiserror`/`anyhow` so far). Messages are lowercase, name the offending value and, where useful, the option to fix it.
-- `main` prints errors as `error: <message>` on stderr and returns an `ExitCode`. Invalid configuration exits with code 2 (`EXIT_INVALID_CONFIG`), the same code clap uses for invalid arguments; other startup errors exit with code 1 (`EXIT_STARTUP_ERROR`, FR-18).
+- `main` prints errors as `error: <message>` on stderr and returns an `ExitCode`. Invalid configuration exits with code 2 (`EXIT_INVALID_CONFIG`), the same code clap uses for invalid arguments; other startup errors exit with code 1 (`EXIT_STARTUP_ERROR`, FR-18). Runtime errors also exit with code 1 (`EXIT_RUNTIME_ERROR`, e.g. `listener::ListenersStopped`); a requested shutdown exits with code 0.
 - Do not add `#[expect(dead_code)]` for fields that will be used by later issues: derived `PartialEq`/clap code already counts as a read, so the expectation is unfulfilled and fails clippy.
 - A function that is only called by a later issue gets `#[cfg_attr(not(test), expect(dead_code, reason = "called by ... (#n)"))]`; the expectation fails clippy as soon as the function is used, which reminds to remove it. Reference: `src/logging.rs` `log_connection`.
 - Reference: `src/config.rs` `ConfigError`, `src/main.rs` `main`.
@@ -32,13 +32,14 @@ Code patterns established so far come from #3 (CLI and configuration). Extend th
 - Rule: use `tracing` macros (`error!`, `warn!`, `info!`, `debug!`, `trace!`) for operational messages; plain message text, extra values as fields after it (`warn!(port = 23_u16, "cannot bind")` → `WARN cannot bind port=23`).
 - Connection events: always call `logging::log_connection(peer, local)`; never emit `CONN_TARGET` events by hand. It writes `src_ip`, `src_port`, `dst_ip`, `dst_port` in this fixed order at level `ERROR` and unmaps IPv4-mapped IPv6 addresses (`to_canonical()`).
 - The line format is produced by `LineFormat` (own `FormatEvent`), not by `tracing-subscriber`'s default format; fields are printed in declaration order, control characters are escaped.
-- `logging::init` returns a `WorkerGuard` that `main` keeps until exit (flushes the queue on drop; the guard waits at most about 1.1 s).
+- `logging::init` returns a `WorkerGuard` that `main` keeps until exit (flushes the queue on drop; the guard waits at most about 1.1 s). Never end the process with `std::process::exit` after `logging::init`: it skips the drop and loses queued lines; return an `ExitCode` from `main` instead.
 - Reference: `src/logging.rs` `init`, `subscriber`, `LineFormat`, `LineVisitor`.
 
 ## Async and networking
 - Rule: `tokio` multi-thread runtime via `#[tokio::main]` in `src/main.rs`; one task per listener (`JoinSet` in `listener::run`). No other runtime, no blocking I/O in tasks except logging (intentional backpressure).
 - Connection handling order is fixed: accept → `log_connection(peer, local)` → drop the stream. Logging happens before closing, so the log line exists once the peer sees the close; never read from or write to the stream (FR-2).
 - `local` is `stream.local_addr()` (the real destination IP, not `0.0.0.0`), falling back to the listener address; the connection is logged in every case.
+- Shutdown: `run(listeners, shutdown)` waits in `tokio::select!` for the shutdown future or for tasks ending, then `abort_all()` and awaits every task. A task is only cancelled at an `.await`, never inside the synchronous `log_connection`, so after the join every accepted connection's line is in the log queue; `main` then returns and the `WorkerGuard` drop writes the queue (FR-10a).
 - Accept errors: `warn!` and a short pause (`ACCEPT_ERROR_PAUSE`) to avoid a busy loop; refined in #10.
 - Bind errors: `bind_all(ports, continue_on_bind_error)` stops at the first failing port (`BindError::Port`) or, in continue mode, logs `WARN skipping port …` and returns `BindError::NoPort` only if nothing could be bound. `main` logs the error and exits with code 1.
 - Reference: `src/listener.rs` `serve`, `run`, `bind_all`.
@@ -47,7 +48,8 @@ Code patterns established so far come from #3 (CLI and configuration). Extend th
 - Rule: signal handlers live in `src/signals.rs` and are `tokio` tasks (`tokio::signal::unix`). They only set flags or notify; the actual work happens elsewhere (e.g. `ReopenHandle::request`, the reopen happens before the next line is written).
 - Install a handler for every signal the service may receive in normal operation (`SIGHUP` even without a log file), otherwise the default action terminates the process.
 - `ReopenableFile::write` always returns `Ok`: `tracing-appender` silently drops a line on error. Errors are handled inside (stderr fallback, reopen on the next line, report only state transitions). Its own messages use `writeln!` to the fallback, never `tracing` (recursion).
-- Reference: `src/signals.rs` `spawn_sighup_handler`, `src/log_file.rs` `ReopenableFile`.
+- Install handlers before binding ports (`ShutdownSignals::install` in `main`), so a signal during startup is buffered instead of killing the process; pass `ShutdownSignals::wait()` as future to whatever should stop.
+- Reference: `src/signals.rs` `spawn_sighup_handler`, `ShutdownSignals`; `src/log_file.rs` `ReopenableFile`.
 
 ## Changelog
 - Rule: maintain `CHANGELOG.md` in Keep a Changelog 1.0.0 format; new entries go under `## [unreleased]`.
@@ -71,7 +73,9 @@ Derived from `CONTRIBUTING.md` and branch/commit history of issue #1 (`e852151`.
 - CLI tests: `Cli::try_parse_from(...)` with a small `parse` helper, `Cli::command().debug_assert()` to validate the definition. Reference: `src/cli.rs` `tests`.
 - Validation tests match the exact `ConfigError` variant with `matches!` (`ConfigError` holds `io::Error` and is not `PartialEq`). Reference: `src/config.rs` `tests`.
 - File tests use a small `TempFile` helper (unique path in `std::env::temp_dir()`, removed on drop) and `load_from` with an explicit default path. Reference: `src/config_file.rs` `tests`.
-- Log file tests use a `TempDir` helper and inject a `Buffer` as stderr fallback (`ReopenableFile::with_fallback`); `/dev/full` simulates a full disk. Signals are tested manually with the binary (sending real signals in unit tests would affect the whole test process). Reference: `src/log_file.rs` `tests`.
+- Log file tests use a `TempDir` helper and inject a `Buffer` as stderr fallback (`ReopenableFile::with_fallback`); `/dev/full` simulates a full disk. Never send real signals in unit tests (they would affect the whole test process). Reference: `src/log_file.rs` `tests`.
+- End-to-end tests in `tests/` run the built binary (`env!("CARGO_BIN_EXE_honeyporter")`): always pass `--config` with an empty temp file (a config at the default path must not affect tests), use a free port from `free_port()`, send signals with the `kill` command (no `libc` dependency), and bound every wait with `TIMEOUT`. To prove that queued lines are written on shutdown, the stdout reader pauses after the `listening on` line until the signal is sent, so lines pile up in the log queue. `SIGHUP` reopening is still checked manually. Reference: `tests/shutdown.rs`.
+- Check that a new test can fail: temporarily break the code (e.g. `std::process::exit(0)` instead of returning from `main`) and run it; revert afterwards.
 - fail2ban compatibility is tested with `banned_host(line)`, which mimics the planned filter anchored directly after the timestamp. Reference: `src/logging.rs` `tests`.
 - Logging tests: `capture(level, seconds, || ...)` runs code under a scoped subscriber with an in-memory `Buffer` and a fixed `Clock`, then compares exact lines. Backpressure test uses a `GatedWriter` that blocks until opened. Reference: `src/logging.rs` `tests`.
 - Network tests bind to `127.0.0.1:0` (or `bind_all(&[0])`) and read the assigned port, never fixed or privileged ports. They use `#[tokio::test]` (current-thread runtime, so spawned tasks see the scoped subscriber), `logging::test_support::test_subscriber` with `tracing::subscriber::set_default`, and a blocking `std::net::TcpStream` client inside `spawn_blocking` with a read timeout. Occupied ports for error tests come from `occupy_port()` (std listener on `0.0.0.0:0`). Do not compare OS error texts literally; check the line prefix instead. Reference: `src/listener.rs` `tests`.

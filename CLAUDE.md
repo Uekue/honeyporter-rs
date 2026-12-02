@@ -3,12 +3,12 @@
 
 Simple TCP honeypot written in Rust (crate/binary name `honeyporter`). It accepts TCP connections on a configurable set of ports, closes them immediately and logs every connection, so that hostile hosts can be banned with `fail2ban` (source: `README.md`, `Cargo.toml` `description`).
 
-**Project state:** implementation of milestone M1 (GitHub milestone `M1 - Basic Functionality`, issues #3–#17). Done: CLI (#3), shared logging (#17), config file (#4), `CONN` events (#5), listeners (#6), bind error modes (#7), log rotation (#8) – honeyporter is functional. Next: shutdown (#9), hardening (#10), packaging and docs.
+**Project state:** implementation of milestone M1 (GitHub milestone `M1 - Basic Functionality`, issues #3–#17). Done: CLI (#3), shared logging (#17), config file (#4), `CONN` events (#5), listeners (#6), bind error modes (#7), log rotation (#8), graceful shutdown (#9) – honeyporter is functional. Next: hardening (#10), packaging and docs.
 
 ## Stack
 - Rust, edition 2024, MSRV 1.85 (`Cargo.toml` `rust-version`). Do not use language/std features newer than 1.85. No `rust-toolchain.toml`.
 - Single binary crate, no library target, no workspace.
-- Dependencies: `clap` (derive) for the CLI; `tracing`, `tracing-subscriber` (`fmt`, `std`, `registry` only), `tracing-appender` and `time` (`formatting`) for logging. `serde` (derive) + `toml` (`parse`, `serde`, `std` only) for the config file. `tokio` (`rt-multi-thread`, `macros`, `net`, `time` only) as async runtime. Check the `rust-version` of new crates (and their dependencies) against the MSRV.
+- Dependencies: `clap` (derive) for the CLI; `tracing`, `tracing-subscriber` (`fmt`, `std`, `registry` only), `tracing-appender` and `time` (`formatting`) for logging. `serde` (derive) + `toml` (`parse`, `serde`, `std` only) for the config file. `tokio` (`rt-multi-thread`, `macros`, `net`, `time`, `signal` only; `sync` additionally as dev-dependency for tests) as async runtime. Check the `rust-version` of new crates (and their dependencies) against the MSRV.
 - Dual license `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`).
 - IDE in use: RustRover (`.idea/` is git-ignored).
 
@@ -26,14 +26,15 @@ Local toolchain is newer than the MSRV (nightly); clippy's `incompatible_msrv` l
 No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests (see Q10).
 
 ## Directory map
-- `src/main.rs` – entry point (`#[tokio::main]`): parse CLI, load `Config`, init logging, bind listeners, run; maps errors to exit codes
+- `src/main.rs` – entry point (`#[tokio::main]`): parse CLI, load `Config`, init logging, install signal handlers, bind listeners, run until `SIGINT`/`SIGTERM`; maps errors to exit codes
 - `src/cli.rs` – `clap` derive definition (`Cli`); the struct doc comment is the `--help` text
 - `src/config.rs` – validated runtime configuration (`Config`, `LogTarget`, `LogLevel`, `ConfigError`)
 - `src/config_file.rs` – TOML file (`FileConfig`, all keys optional), `DEFAULT_CONFIG_PATH` (compile-time override `HONEYPORTER_DEFAULT_CONFIG`), `load`
 - `src/logging.rs` – shared log: line formatter (`LineFormat`), level filter with `CONN` exception, non-blocking writer with backpressure; `CONN_TARGET`, `log_connection`; `test_support` (test-only helpers for log assertions)
-- `src/listener.rs` – `bind_all` (one listener per port on `0.0.0.0`), `run` (one task per listener), `serve` (accept → `log_connection` → drop)
+- `src/listener.rs` – `bind_all` (one listener per port on `0.0.0.0`), `run` (one task per listener until the shutdown future completes), `serve` (accept → `log_connection` → drop)
 - `src/log_file.rs` – `ReopenableFile` (append mode, reopen on request, stderr fallback on write errors), `ReopenHandle`
-- `src/signals.rs` – signal handlers (`SIGHUP` → reopen log file; ignored when logging to stdout)
+- `src/signals.rs` – signal handlers (`SIGHUP` → reopen log file, ignored when logging to stdout; `ShutdownSignals` for `SIGINT`/`SIGTERM`)
+- `tests/shutdown.rs` – end-to-end tests that run the built binary (`CARGO_BIN_EXE_honeyporter`) and stop it with `kill`
 - `CHANGELOG.md` – Keep a Changelog format, `[unreleased]` section, categories `Added`/`Changed`/`Fixed`/`Removed` only
 - `CONTRIBUTING.md` – contributor workflow (fork, branch, fmt, clippy, test, PR against `main`)
 

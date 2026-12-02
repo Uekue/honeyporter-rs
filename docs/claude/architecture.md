@@ -26,13 +26,16 @@ attacker host ──TCP SYN/ACK handshake──▶ honeyporter listener (port N)
 
 Log lines travel from the accept tasks to a single log writer through a bounded queue. When the queue is full, accept tasks wait (backpressure); log lines are never dropped (`docs/requirements.md` FR-16).
 
+Shutdown (`SIGINT`/`SIGTERM`): stop and await all listener tasks (listeners closed, last lines queued) → return from `main` → `WorkerGuard` drop writes the queue (at most about 1 s) → exit code 0 (`docs/requirements.md` FR-10a).
+
 Only completed handshakes are logged (userspace `accept`), not half-open SYN scans, which would need raw sockets/packet capture (`docs/requirements.md` FR-12).
 
 ## External interfaces
 | Type | Direction | Config key | Location |
 |---|---|---|---|
-| TCP listeners (configurable port set) | in | CLI argument / config file key, names not defined yet | not implemented |
-| Log output for `fail2ban` | out | stdout (default) or log file, logrotate-safe; `key=value` format (`docs/requirements.md` FR-4, FR-5, FR-13, FR-14) | not implemented |
+| TCP listeners (configurable port set) | in | `--port` / `ports` (`docs/requirements.md` FR-1, FR-7e) | `src/listener.rs` |
+| Log output for `fail2ban` | out | stdout (default) or `--log-file` / `log_file`, logrotate-safe; `key=value` format (`docs/requirements.md` FR-4, FR-5, FR-13, FR-14) | `src/logging.rs`, `src/log_file.rs` |
+| Signals | in | `SIGHUP` reopens the log file; `SIGINT`/`SIGTERM` stop gracefully (FR-10a, FR-14a) | `src/signals.rs` |
 
 ## Deployment topology
 - Planned for M1: Linux service under systemd, distributed as Debian package built with `cargo-deb` (proposed), see `docs/requirements.md` section 5. Nothing exists yet; no CI (see Q10).
