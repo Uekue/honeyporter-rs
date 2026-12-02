@@ -179,21 +179,32 @@ With `--log-file`, honeyporter appends to the given file. It works with both `lo
 - `copytruncate`: works without further configuration.
 - `create` (default): send `SIGHUP` after rotation, and honeyporter reopens the log file. The systemd unit maps `systemctl reload honeyporter` to `SIGHUP`.
 
-Example `/etc/logrotate.d/honeyporter`:
+[`contrib/logrotate/honeyporter`](contrib/logrotate/honeyporter) rotates `/var/log/honeyporter/*.log` daily in `create` mode and keeps 14 compressed files. The Debian package installs it to `/etc/logrotate.d/honeyporter`; to install it manually:
+
+```bash
+sudo install -m 644 contrib/logrotate/honeyporter /etc/logrotate.d/honeyporter
+```
 
 ```
 /var/log/honeyporter/*.log {
     daily
     rotate 14
-    compress
-    delaycompress
     missingok
     notifempty
+    compress
+    delaycompress
+    sharedscripts
     postrotate
-        systemctl reload honeyporter.service > /dev/null 2>&1 || true
+        if systemctl is-active --quiet honeyporter.service; then
+            systemctl reload honeyporter.service
+        fi
     endscript
 }
 ```
+
+- After rotation, `systemctl reload` makes honeyporter reopen the log file. Lines written in between still go to the rotated file, which is therefore compressed only one rotation later (`delaycompress`). No line is lost.
+- The reload is skipped while the service is stopped; at the next start, honeyporter opens the new file anyway. Errors of a reload while the service runs are reported by `logrotate`.
+- Only needed for a log file: when honeyporter logs to the journal (default), journald handles rotation.
 
 If the log file cannot be written (e.g. disk full, directory removed), honeyporter keeps accepting connections. It reports the problem once on stderr, writes the affected log lines to stderr instead and tries the file again with every new line; once that works, it reports that the file is writable again.
 
