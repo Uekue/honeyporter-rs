@@ -3,7 +3,7 @@
 
 Simple TCP honeypot written in Rust (crate/binary name `honeyporter`). It accepts TCP connections on a configurable set of ports, closes them immediately and logs every connection, so that hostile hosts can be banned with `fail2ban` (source: `README.md`, `Cargo.toml` `description`).
 
-**Project state:** implementation of milestone M1 (GitHub milestone `M1 - Basic Functionality`, issues #3–#17). Done: CLI (#3), shared logging (#17), config file (#4), `CONN` events (#5), listeners (#6), bind error modes (#7), log rotation (#8), graceful shutdown (#9) – honeyporter is functional. Next: hardening (#10), packaging and docs.
+**Project state:** implementation of milestone M1 (GitHub milestone `M1 - Basic Functionality`, issues #3–#17). Done: CLI (#3), shared logging (#17), config file (#4), `CONN` events (#5), listeners (#6), bind error modes (#7), log rotation (#8), graceful shutdown (#9), accept error hardening and load test (#10) – honeyporter is functional. Next: fail2ban config (#11), packaging and docs.
 
 ## Stack
 - Rust, edition 2024, MSRV 1.85 (`Cargo.toml` `rust-version`). Do not use language/std features newer than 1.85. No `rust-toolchain.toml`.
@@ -20,6 +20,7 @@ Simple TCP honeypot written in Rust (crate/binary name `honeyporter`). It accept
 | Test | `cargo test` | `CONTRIBUTING.md` §4 | verified (#3) |
 | Format | `cargo fmt` (check: `cargo fmt --check`) | `CONTRIBUTING.md` §3 | verified (#3) |
 | Lint | `cargo clippy --all-targets -- -D warnings` | `CONTRIBUTING.md` §3 | verified (#3) |
+| Load test | `cargo run --release --example load_test -- 127.0.0.1:<port> [connections] [threads]` | `docs/load-test.md` | verified (#10) |
 
 Local toolchain is newer than the MSRV (nightly); clippy's `incompatible_msrv` lint uses `rust-version` to flag newer std APIs.
 
@@ -34,7 +35,8 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 - `src/listener.rs` – `bind_all` (one listener per port on `0.0.0.0`), `run` (one task per listener until the shutdown future completes), `serve` (accept → `log_connection` → drop)
 - `src/log_file.rs` – `ReopenableFile` (append mode, reopen on request, stderr fallback on write errors), `ReopenHandle`
 - `src/signals.rs` – signal handlers (`SIGHUP` → reopen log file, ignored when logging to stdout; `ShutdownSignals` for `SIGINT`/`SIGTERM`)
-- `tests/shutdown.rs` – end-to-end tests that run the built binary (`CARGO_BIN_EXE_honeyporter`) and stop it with `kill`
+- `tests/` – end-to-end tests that run the built binary (`CARGO_BIN_EXE_honeyporter`): `shutdown.rs` (signals via `kill`), `accept_errors.rs` (`EMFILE` via `prlimit`); shared helpers in `tests/common/mod.rs`
+- `examples/load_test.rs` – load test client; procedure and results in `docs/load-test.md`
 - `CHANGELOG.md` – Keep a Changelog format, `[unreleased]` section, categories `Added`/`Changed`/`Fixed`/`Removed` only
 - `CONTRIBUTING.md` – contributor workflow (fork, branch, fmt, clippy, test, PR against `main`)
 
