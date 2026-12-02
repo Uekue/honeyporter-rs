@@ -2,7 +2,7 @@
 
 use std::io;
 
-use tokio::signal::unix::{SignalKind, signal};
+use tokio::signal::unix::{Signal, SignalKind, signal};
 
 use crate::log_file::ReopenHandle;
 
@@ -32,4 +32,38 @@ pub fn spawn_sighup_handler(reopen: Option<ReopenHandle>) -> io::Result<()> {
         }
     });
     Ok(())
+}
+
+/// Handlers for the signals that stop honeyporter: `SIGINT` (Ctrl+C) and
+/// `SIGTERM` (`systemctl stop`).
+///
+/// Install them early: from then on, these signals no longer terminate the
+/// process immediately, but are delivered to [`ShutdownSignals::wait`].
+pub struct ShutdownSignals {
+    interrupt: Signal,
+    terminate: Signal,
+}
+
+impl ShutdownSignals {
+    /// Installs the handlers.
+    ///
+    /// # Errors
+    ///
+    /// Returns the I/O error if a signal handler cannot be installed.
+    pub fn install() -> io::Result<Self> {
+        Ok(Self {
+            interrupt: signal(SignalKind::interrupt())?,
+            terminate: signal(SignalKind::terminate())?,
+        })
+    }
+
+    /// Waits for `SIGINT` or `SIGTERM` (including one received since
+    /// [`install`](Self::install)) and logs it.
+    pub async fn wait(mut self) {
+        let name = tokio::select! {
+            _ = self.interrupt.recv() => "SIGINT",
+            _ = self.terminate.recv() => "SIGTERM",
+        };
+        tracing::info!("received {name}, shutting down");
+    }
 }
