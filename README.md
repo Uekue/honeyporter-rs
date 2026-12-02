@@ -166,6 +166,10 @@ The `CONN` line format is a stable interface for `fail2ban` filters. Future vers
 
 Errors that occur before the log is set up (invalid configuration, log file cannot be opened) are printed to stderr. honeyporter then exits with code `2` (invalid configuration) or `1` (other startup errors).
 
+### Stopping
+
+On `SIGINT` (Ctrl+C) or `SIGTERM` (`systemctl stop`), honeyporter logs `received SIGTERM, shutting down`, stops accepting connections, writes all pending log lines and exits with code `0`. If all listeners stop unexpectedly while running, honeyporter exits with code `1`.
+
 ### Log file and log rotation
 
 With `--log-file`, honeyporter appends to the given file. It works with both `logrotate` modes:
