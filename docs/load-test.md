@@ -55,6 +55,13 @@ Stop honeyporter with `kill -TERM $PID`; it must exit with code 0.
 
 In the second run, the listen backlog overflowed at times (`TcpExtListenOverflows`): the kernel then drops the final ACK of the handshake and the connection is accepted later, after the client retransmits. 93 clients gave up after their 5 s read timeout, but all 400 000 connections were accepted and logged. A real attacker retries anyway (see FR-16).
 
+## Connections reset before they are accepted
+
+Checked manually on 2026-12-02 (accept stalled with `prlimit`, client closed with `SO_LINGER = 0`, i.e. sent a RST, before honeyporter accepted the connection):
+
+- A connection whose handshake was completed is logged even if the client resets it before `accept`: Linux keeps the reset socket in the accept queue and `accept` returns it with the peer address (only `getpeername` would fail afterwards, which honeyporter does not use).
+- Not logged: a reset before the handshake is complete (SYN scans, FR-12), and a reset while the listen backlog is full (the kernel dropped the client's final ACK, so no connection exists on the server side yet). The latter only happens during a flood, whose other connections are logged anyway.
+
 ## Notes on `TIME_WAIT`
 
 honeyporter closes every connection first, so the server side of each connection stays in `TIME_WAIT` for 60 s. This costs only kernel memory (no file descriptor, nothing in honeyporter):

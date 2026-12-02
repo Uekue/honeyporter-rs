@@ -28,7 +28,7 @@ Log lines travel from the accept tasks to a single log writer through a bounded 
 
 Shutdown (`SIGINT`/`SIGTERM`): stop and await all listener tasks (listeners closed, last lines queued) → return from `main` → `WorkerGuard` drop writes the queue (at most about 1 s) → exit code 0 (`docs/requirements.md` FR-10a).
 
-Only completed handshakes are logged (userspace `accept`), not half-open SYN scans, which would need raw sockets/packet capture (`docs/requirements.md` FR-12).
+Only completed handshakes are logged (userspace `accept`), not half-open SYN scans, which would need raw sockets/packet capture (`docs/requirements.md` FR-12). A completed connection that the client resets before `accept` is still logged: Linux returns it from `accept` with the peer address. Therefore always take the peer address from `accept`, never from `getpeername` (fails with `ENOTCONN` for such sockets). Details: `docs/load-test.md`.
 
 ## External interfaces
 | Type | Direction | Config key | Location |
