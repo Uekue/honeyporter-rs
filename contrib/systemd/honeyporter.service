@@ -1,0 +1,64 @@
+# systemd unit for honeyporter.
+#
+# Install to /etc/systemd/system/ (the Debian package installs it to
+# /usr/lib/systemd/system/). Configure the ports in
+# /etc/honeyporter/honeyporter.toml, then:
+#   systemctl enable --now honeyporter
+#
+# If the binary is not at /usr/bin/honeyporter (e.g. "cargo install"), change
+# ExecStart with "systemctl edit honeyporter":
+#   [Service]
+#   ExecStart=
+#   ExecStart=/usr/local/bin/honeyporter
+
+[Unit]
+Description=honeyporter TCP honeypot
+Documentation=https://github.com/Uekue/honeyporter-rs
+After=network.target
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/honeyporter
+# Reopen the log file after rotation (logrotate "create" mode).
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=10s
+# Exit code 2: invalid configuration, restarting does not help.
+RestartPreventExitStatus=2
+
+# Run as a temporary unprivileged user; only the capability to bind ports
+# below 1024 is granted.
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+# /var/log/honeyporter/ for log_file = "/var/log/honeyporter/honeyporter.log",
+# only writable by the service user.
+LogsDirectory=honeyporter
+UMask=0077
+
+# Hardening
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectHostname=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+DevicePolicy=closed
+
+[Install]
+WantedBy=multi-user.target
