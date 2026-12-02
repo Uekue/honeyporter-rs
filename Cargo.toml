@@ -19,3 +19,6 @@ toml = { version = "1.2.3", default-features = false, features = ["parse", "serd
 tracing = "0.1.44"
 tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std", "registry"] }
+
+[dev-dependencies]
+tokio = { version = "1.54.1", default-features = false, features = ["sync"] }

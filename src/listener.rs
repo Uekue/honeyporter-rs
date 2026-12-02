@@ -7,6 +7,7 @@
 use std::fmt;
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
+use std::pin::pin;
 use std::time::Duration;
 
 use tokio::net::TcpListener;
@@ -86,18 +87,63 @@ pub async fn bind_all(
     Ok(listeners)
 }
 
-/// Serves all listeners, each in its own task. Runs until every task has
-/// ended, which normally never happens.
-pub async fn run(listeners: Vec<TcpListener>) {
+/// Every listener task has ended although no shutdown was requested; this
+/// only happens if they all failed (panicked).
+#[derive(Debug)]
+pub struct ListenersStopped;
+
+impl fmt::Display for ListenersStopped {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "all listeners stopped unexpectedly")
+    }
+}
+
+impl std::error::Error for ListenersStopped {}
+
+/// Serves all listeners, each in its own task, until `shutdown` completes
+/// (FR-10).
+///
+/// On shutdown, all listener tasks are stopped and awaited before this
+/// function returns. The listeners are closed, so no further connection is
+/// accepted, and every connection accepted before has been logged, i.e. its
+/// line is in the log queue.
+///
+/// # Errors
+///
+/// Returns [`ListenersStopped`] if every listener task has ended before
+/// `shutdown` completed. A single failed task is logged and the others keep
+/// running.
+pub async fn run(
+    listeners: Vec<TcpListener>,
+    shutdown: impl Future<Output = ()>,
+) -> Result<(), ListenersStopped> {
     let mut tasks = JoinSet::new();
     for listener in listeners {
         tasks.spawn(serve(listener));
     }
-    while let Some(result) = tasks.join_next().await {
-        if let Err(err) = result {
-            tracing::error!("listener task failed: {err}");
+    let mut shutdown = pin!(shutdown);
+    loop {
+        tokio::select! {
+            () = &mut shutdown => break,
+            result = tasks.join_next() => match result {
+                Some(Err(err)) => tracing::error!("listener task failed: {err}"),
+                Some(Ok(())) => {}
+                None => return Err(ListenersStopped),
+            },
         }
     }
+    // A task is only stopped at an `.await`, never while it logs a
+    // connection: once it has ended, its last line is in the log queue.
+    tasks.abort_all();
+    while let Some(result) = tasks.join_next().await {
+        match result {
+            Err(err) if !err.is_cancelled() => {
+                tracing::error!("listener task failed: {err}");
+            }
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// Accepts connections on `listener` forever: every connection is logged as a
@@ -198,7 +244,7 @@ mod tests {
                 addr.port()
             })
             .collect();
-        tokio::spawn(run(listeners));
+        tokio::spawn(run(listeners, std::future::pending()));
 
         let (client, _) = connect_and_read(ports[1], b"").await;
 
@@ -212,6 +258,31 @@ mod tests {
                 conn_line(client, ports[1])
             )
         );
+    }
+
+    #[tokio::test]
+    async fn run_stops_accepting_on_shutdown() {
+        let (subscriber, log) = test_subscriber(LogLevel::Info);
+        let _guard = tracing::subscriber::set_default(subscriber);
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let running = tokio::spawn(run(vec![listener], async {
+            let _ = stopped.await;
+        }));
+
+        let (client, _) = connect_and_read(port, b"").await;
+        stop.send(()).unwrap();
+        let result = tokio::time::timeout(Duration::from_secs(5), running)
+            .await
+            .expect("run did not return after shutdown")
+            .unwrap();
+
+        assert!(result.is_ok());
+        // The listener is closed: further connections are refused.
+        let err = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::ConnectionRefused);
+        assert_eq!(log.contents(), conn_line(client, port));
     }
 
     /// Occupies a free port on `0.0.0.0` for as long as the listener lives.
@@ -252,7 +323,7 @@ mod tests {
 
         assert_eq!(listeners.len(), 1);
         let port = listeners[0].local_addr().unwrap().port();
-        tokio::spawn(run(listeners));
+        tokio::spawn(run(listeners, std::future::pending()));
         let (client, _) = connect_and_read(port, b"").await;
 
         let log = log.contents();
