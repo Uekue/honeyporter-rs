@@ -4,7 +4,9 @@ mod cli;
 mod config;
 mod config_file;
 mod listener;
+mod log_file;
 mod logging;
+mod signals;
 
 use std::process::ExitCode;
 
@@ -32,16 +34,21 @@ async fn main() -> ExitCode {
             return ExitCode::from(EXIT_INVALID_CONFIG);
         }
     };
-    // Keep the guard until the end of `main`: dropping it flushes queued lines.
-    let _log_guard = match logging::init(&config) {
-        Ok(guard) => guard,
+    let logging = match logging::init(&config) {
+        Ok(logging) => logging,
         Err(err) => {
             eprintln!("error: {err}");
             return ExitCode::from(EXIT_STARTUP_ERROR);
         }
     };
+    // Keep the guard until the end of `main`: dropping it flushes queued lines.
+    let _log_guard = logging.guard;
 
     tracing::info!("starting honeyporter {}", env!("CARGO_PKG_VERSION"));
+    if let Err(err) = signals::spawn_sighup_handler(logging.reopen) {
+        tracing::error!("cannot install SIGHUP handler: {err}");
+        return ExitCode::from(EXIT_STARTUP_ERROR);
+    }
     let listeners = match listener::bind_all(&config.ports, config.continue_on_bind_error).await {
         Ok(listeners) => listeners,
         Err(err) => {
