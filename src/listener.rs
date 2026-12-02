@@ -8,7 +8,7 @@ use std::fmt;
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::pin::pin;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::net::TcpListener;
 use tokio::task::JoinSet;
@@ -18,6 +18,10 @@ use crate::logging::log_connection;
 /// Pause after a failed `accept` before trying again, so that a persistent
 /// error (e.g. too many open files) does not cause a busy loop.
 const ACCEPT_ERROR_PAUSE: Duration = Duration::from_millis(100);
+
+/// While `accept` keeps failing, a reminder warning is logged at most this
+/// often (instead of one warning per failed attempt).
+const ACCEPT_ERROR_REMINDER: Duration = Duration::from_secs(60);
 
 /// Ports could not be bound.
 #[derive(Debug)]
@@ -148,12 +152,22 @@ pub async fn run(
 
 /// Accepts connections on `listener` forever: every connection is logged as a
 /// `CONN` line and closed immediately, without reading or writing any data.
+///
+/// Accept errors never end the loop (NFR-2a):
+/// - errors of a single connection (e.g. reset by the peer before it was
+///   accepted) are logged at `DEBUG` and the next connection is accepted
+///   right away;
+/// - other errors (e.g. too many open files) pause accepting for
+///   [`ACCEPT_ERROR_PAUSE`]. They are reported as a warning when they start,
+///   as a reminder at most every [`ACCEPT_ERROR_REMINDER`] while they last,
+///   and once more when accepting works again.
 pub async fn serve(listener: TcpListener) {
     // Fallback for the destination address if it cannot be determined for a
     // single connection; the connection is logged in any case.
     let listen_addr = listener
         .local_addr()
         .unwrap_or_else(|_| SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0)));
+    let mut failures = AcceptFailures::default();
     loop {
         match listener.accept().await {
             Ok((stream, peer)) => {
@@ -162,11 +176,101 @@ pub async fn serve(listener: TcpListener) {
                 // (backpressure); no further connection is accepted meanwhile.
                 log_connection(peer, local);
                 drop(stream);
+                if let Some(count) = failures.success() {
+                    tracing::info!(
+                        "accepting connections on {listen_addr} again after {count} failed attempts"
+                    );
+                }
+            }
+            Err(err) if is_connection_error(&err) => {
+                tracing::debug!("connection on {listen_addr} failed before it was accepted: {err}");
             }
             Err(err) => {
-                tracing::warn!("cannot accept connection on {listen_addr}: {err}");
+                match failures.failure(Instant::now()) {
+                    Report::First => tracing::warn!(
+                        "cannot accept connections on {listen_addr}: {err}; retrying every {} ms",
+                        ACCEPT_ERROR_PAUSE.as_millis()
+                    ),
+                    Report::Reminder(count) => tracing::warn!(
+                        "still cannot accept connections on {listen_addr}: {err}; {count} failed attempts so far"
+                    ),
+                    Report::Silent => {}
+                }
                 tokio::time::sleep(ACCEPT_ERROR_PAUSE).await;
             }
+        }
+    }
+}
+
+/// Returns `true` for `accept` errors that only affect a single pending
+/// connection. Linux reports pending network errors of the new connection
+/// through `accept` (see `accept(2)`); retrying immediately is correct for
+/// them, and a pause would let a peer slow down accepting on purpose.
+fn is_connection_error(err: &io::Error) -> bool {
+    use io::ErrorKind::{
+        ConnectionAborted, ConnectionReset, HostUnreachable, Interrupted, NetworkDown,
+        NetworkUnreachable, PermissionDenied, TimedOut,
+    };
+    // `PermissionDenied`: firewall rules forbid the connection (`EPERM`).
+    matches!(
+        err.kind(),
+        ConnectionAborted
+            | ConnectionReset
+            | HostUnreachable
+            | Interrupted
+            | NetworkDown
+            | NetworkUnreachable
+            | PermissionDenied
+            | TimedOut
+    )
+}
+
+/// What to report for a failed `accept`.
+#[derive(Debug, PartialEq, Eq)]
+enum Report {
+    /// The first failure after a success: warn.
+    First,
+    /// Still failing and the last report is [`ACCEPT_ERROR_REMINDER`] ago:
+    /// warn again, with the number of failures so far.
+    Reminder(u64),
+    /// Already reported recently.
+    Silent,
+}
+
+/// Consecutive `accept` failures that are not connection errors, used to
+/// limit how often they are reported.
+#[derive(Debug, Default)]
+struct AcceptFailures {
+    /// Number of consecutive failures.
+    count: u64,
+    /// When the last warning was logged; `None` while not failing.
+    last_report: Option<Instant>,
+}
+
+impl AcceptFailures {
+    /// Records a failure at `now`.
+    fn failure(&mut self, now: Instant) -> Report {
+        self.count += 1;
+        match self.last_report {
+            None => {
+                self.last_report = Some(now);
+                Report::First
+            }
+            Some(last) if now.duration_since(last) >= ACCEPT_ERROR_REMINDER => {
+                self.last_report = Some(now);
+                Report::Reminder(self.count)
+            }
+            Some(_) => Report::Silent,
+        }
+    }
+
+    /// Records a success. Returns the number of preceding failures if there
+    /// were any, i.e. if the recovery should be reported.
+    fn success(&mut self) -> Option<u64> {
+        self.last_report = None;
+        match std::mem::take(&mut self.count) {
+            0 => None,
+            count => Some(count),
         }
     }
 }
@@ -283,6 +387,53 @@ mod tests {
         let err = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::ConnectionRefused);
         assert_eq!(log.contents(), conn_line(client, port));
+    }
+
+    #[test]
+    fn reports_accept_failures_only_at_start_and_as_reminder() {
+        let start = Instant::now();
+        let mut failures = AcceptFailures::default();
+
+        assert_eq!(failures.failure(start), Report::First);
+        assert_eq!(failures.failure(start + ACCEPT_ERROR_PAUSE), Report::Silent);
+        let almost = start + ACCEPT_ERROR_REMINDER - Duration::from_millis(1);
+        assert_eq!(failures.failure(almost), Report::Silent);
+        let reminder = start + ACCEPT_ERROR_REMINDER;
+        assert_eq!(failures.failure(reminder), Report::Reminder(4));
+        // The next reminder is due one interval after the previous one.
+        assert_eq!(
+            failures.failure(reminder + ACCEPT_ERROR_PAUSE),
+            Report::Silent
+        );
+        assert_eq!(
+            failures.failure(reminder + ACCEPT_ERROR_REMINDER),
+            Report::Reminder(6)
+        );
+    }
+
+    #[test]
+    fn reports_recovery_once_and_starts_over() {
+        let now = Instant::now();
+        let mut failures = AcceptFailures::default();
+
+        assert_eq!(failures.success(), None);
+        failures.failure(now);
+        failures.failure(now);
+        assert_eq!(failures.success(), Some(2));
+        assert_eq!(failures.success(), None);
+        assert_eq!(failures.failure(now), Report::First);
+    }
+
+    #[test]
+    fn classifies_accept_errors() {
+        for kind in [ErrorKind::ConnectionAborted, ErrorKind::ConnectionReset] {
+            assert!(is_connection_error(&io::Error::from(kind)), "{kind:?}");
+        }
+        // EMFILE (too many open files): not a connection error.
+        assert!(!is_connection_error(&io::Error::from_raw_os_error(24)));
+        assert!(!is_connection_error(&io::Error::from(
+            ErrorKind::OutOfMemory
+        )));
     }
 
     /// Occupies a free port on `0.0.0.0` for as long as the listener lives.
