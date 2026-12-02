@@ -1,0 +1,25 @@
+# logrotate configuration for honeyporter's log file.
+#
+# Install to /etc/logrotate.d/honeyporter (the Debian package does this). Only
+# needed when honeyporter writes to a log file (log_file =
+# "/var/log/honeyporter/honeyporter.log"); the default, logging to the journal,
+# needs no rotation.
+#
+# After rotation, honeyporter reopens the log file on SIGHUP
+# ("systemctl reload"). Lines written in between still go to the rotated file,
+# which is therefore compressed one rotation later (delaycompress).
+
+/var/log/honeyporter/*.log {
+    daily
+    rotate 14
+    missingok
+    notifempty
+    compress
+    delaycompress
+    sharedscripts
+    postrotate
+        if systemctl is-active --quiet honeyporter.service; then
+            systemctl reload honeyporter.service
+        fi
+    endscript
+}
