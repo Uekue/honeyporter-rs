@@ -367,10 +367,12 @@ mod tests {
         log_connection(addr("192.168.1.50:51234"), addr("192.168.1.10:23"));
     }
 
-    /// Extracts the address that the planned fail2ban filter would ban from
-    /// `line`. The filter must be anchored directly after the timestamp
-    /// (`^<timestamp> CONN src_ip=<HOST> `); an unanchored pattern would also
-    /// match `CONN src_ip=...` inside an operational message.
+    /// Extracts the address that the fail2ban filter
+    /// (`contrib/fail2ban/filter.d/honeyporter.conf`, verified with
+    /// `fail2ban-regex`) would ban from `line`. Like the filter, it is anchored
+    /// directly after the timestamp (`^<timestamp> CONN src_ip=<ADDR> `); an
+    /// unanchored pattern would also match `CONN src_ip=...` inside an
+    /// operational message.
     fn banned_host(line: &str) -> Option<IpAddr> {
         let (_timestamp, rest) = line.split_once(' ')?;
         let rest = rest.strip_prefix("CONN src_ip=")?;
@@ -418,7 +420,7 @@ mod tests {
     }
 
     #[test]
-    fn connection_lines_match_the_planned_fail2ban_filter() {
+    fn connection_lines_match_the_fail2ban_filter() {
         for (peer, expected) in [
             ("192.168.1.50:51234", "192.168.1.50"),
             ("[2001:db8::50]:51234", "2001:db8::50"),

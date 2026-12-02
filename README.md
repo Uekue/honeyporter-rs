@@ -215,31 +215,61 @@ sudo setcap cap_net_bind_service=+ep /usr/bin/honeyporter
 
 ## fail2ban integration
 
-Example filter and jail configurations will be shipped in [`contrib/fail2ban/`](contrib/fail2ban/). The basic idea:
+[`contrib/fail2ban/`](contrib/fail2ban/) contains a filter and a jail configuration, tested with fail2ban 1.1. Copy them to `/etc/fail2ban/filter.d/` and `/etc/fail2ban/jail.d/`, enable the jail that matches your log setup and reload fail2ban:
+
+| Jail | honeyporter logs to | fail2ban reads |
+|---|---|---|
+| `honeyporter` | stdout (default, systemd service) | journald entries of `honeyporter.service` |
+| `honeyporter-file` | log file (`--log-file`) | `/var/log/honeyporter/*.log` |
 
 ```ini
-# filter.d/honeyporter.conf
-[Definition]
-failregex = CONN src_ip=<HOST> 
-```
-
-```ini
-# jail.d/honeyporter.conf
+# /etc/fail2ban/jail.d/honeyporter.conf (excerpt)
 [honeyporter]
-enabled  = true
-filter   = honeyporter
-# logging to stdout/journald:
-backend  = systemd
-journalmatch = _SYSTEMD_UNIT=honeyporter.service
-# or logging to a file:
-# logpath = /var/log/honeyporter/honeyporter.log
-maxretry = 1
-bantime  = 1d
+enabled   = true
+filter    = honeyporter[mode=journal]
+backend   = systemd
+maxretry  = 1
+bantime   = 1d
+banaction = %(banaction_allports)s
 ```
 
-`maxretry = 1` bans a host on its first connection: there is no legitimate reason to connect to a honeypot port.
+- `maxretry = 1` bans a host on its first connection: there is no legitimate reason to connect to a honeypot port. `banaction_allports` blocks the host on all ports, not only on the honeypot port.
+- Make sure the honeypot ports are not used by real services, and exclude your own addresses (monitoring, port scans) with `ignoreip`.
+- Banned hosts are rejected by default. To drop their packets silently instead, use the commented line `banaction = %(banaction_allports)s[blocktype=drop]` in the jail (nftables; with iptables actions use `blocktype=DROP`).
+- On a host running Docker, banned hosts can still reach the containers unless you change the ban action, see [Docker](#docker).
+- The filter parameter `mode` must match the jail's backend: `mode=journal` with `backend = systemd`, `mode=file` (default) for the log file.
 
-Make sure the honeypot ports are not used by real services, and consider excluding your own addresses with `ignoreip`.
+The filter only matches lines whose label is `CONN`, anchored directly after the timestamp; an operational message that contains `CONN src_ip=...` never leads to a ban:
+
+```ini
+failregex-file    = ^\s?CONN src_ip=<ADDR> src_port=\d+ dst_ip=\S+ dst_port=\d+(?: |$)
+failregex-journal = ^\S+ [^\s\[]+(?:\[\d+\])?: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z CONN src_ip=<ADDR> src_port=\d+ dst_ip=\S+ dst_port=\d+(?: |$)
+```
+
+> **Warning: only trust log lines written by honeyporter itself.** Whoever can write a `CONN` line can get any address banned, including your own.
+>
+> - journald: the filter selects entries by `_SYSTEMD_UNIT=honeyporter.service`, a field set by journald that other processes cannot forge. Never match on `SYSLOG_IDENTIFIER=honeyporter` instead: any local user can write journal entries with that identifier (`logger -t honeyporter ...`).
+> - Log file: the file and its directory must only be writable by honeyporter. The systemd unit ensures this (`DynamicUser=yes` with `LogsDirectory=honeyporter`).
+
+### Docker
+
+Packets to ports published by Docker containers are forwarded (DNAT in `prerouting`) and never pass the `input` hook that fail2ban's nftables actions use by default: banned hosts can still reach the containers. To block them for the host and all containers, let all nftables jails filter in `prerouting` before Docker's DNAT (priority -100) with `/etc/fail2ban/action.d/nftables.local`:
+
+```ini
+[Init]
+chain_hook     = prerouting
+chain_priority = -150
+```
+
+Then restart fail2ban with `systemctl restart fail2ban`: a reload cannot change the hook of the existing chain.
+
+- This changes all nftables jails of the host, which is usually wanted: a host banned by any jail cannot reach the containers either, and jails for services running in containers only work this way. If the host routes traffic for other machines, banned hosts are blocked for that traffic, too.
+- Banned hosts are rejected by default. Linux 7.2 accepts `reject` in a `prerouting` chain; check that your kernel does, too:
+  ```bash
+  sudo nft add table inet f2b-check && sudo nft add chain inet f2b-check c '{ type filter hook prerouting priority -150; }' && sudo nft add rule inet f2b-check c reject; echo $?; sudo nft delete table inet f2b-check
+  ```
+  If adding the rule fails (non-zero exit code), add `blocktype = drop` to the `[Init]` section.
+- To change only the honeyporter jail instead, use the commented line `banaction = %(banaction_allports)s[blocktype=drop, table=f2b-honeyporter, chain_hook=prerouting, chain_priority=-150]` in the jail. It uses its own table, because the other jails share the default chain on the `input` hook.
 
 ## Limitations
 
