@@ -17,5 +17,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Graceful shutdown on `SIGINT` and `SIGTERM`: stops accepting connections, writes all pending log lines and exits with code 0 (#9)
 - Accept errors never stop a listener: errors of a single connection are retried immediately and logged only at `DEBUG`; other errors (e.g. too many open files) pause accepting for 100 ms and are logged when they start, at most once a minute while they last, and when accepting works again (#10)
 - Load test client (`examples/load_test.rs`) and procedure with results in `docs/load-test.md` (#10)
+- Example `fail2ban` filter and jails in `contrib/fail2ban/` for journald and log file; the filter only matches `CONN` lines and the journald jail only trusts entries of `honeyporter.service` (#11)
 
 [unreleased]: https://github.com/Uekue/honeyporter-rs/tree/main
