@@ -20,5 +20,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Example `fail2ban` filter and jails in `contrib/fail2ban/` for journald and log file; the filter only matches `CONN` lines and the journald jail only trusts entries of `honeyporter.service`; commented ban actions drop packets silently or also block Docker containers (#11)
 - systemd unit `contrib/systemd/honeyporter.service`: runs as a temporary unprivileged user (`DynamicUser=yes`) that may bind ports below 1024 (`CAP_NET_BIND_SERVICE`), provides `/var/log/honeyporter/` for the log file, reopens the log file on `systemctl reload`, restarts on failure except for an invalid configuration (exit code 2) and restricts the service with systemd sandboxing options (#12)
 - Example `logrotate` configuration `contrib/logrotate/honeyporter`: daily rotation of `/var/log/honeyporter/*.log` in `create` mode, 14 compressed files; reloads honeyporter after rotation only while the service is running (#13)
+- Debian package built with `cargo deb`: binary, systemd unit (neither enabled nor started on install), commented configuration template `/etc/honeyporter/honeyporter.toml` without active ports, fail2ban filter and disabled jails in `/etc/fail2ban/`, logrotate configuration; `purge` also removes the log files (#14)
 
 [unreleased]: https://github.com/Uekue/honeyporter-rs/tree/main
