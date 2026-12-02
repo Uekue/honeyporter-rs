@@ -235,6 +235,7 @@ banaction = %(banaction_allports)s
 
 - `maxretry = 1` bans a host on its first connection: there is no legitimate reason to connect to a honeypot port. `banaction_allports` blocks the host on all ports, not only on the honeypot port.
 - Make sure the honeypot ports are not used by real services, and exclude your own addresses (monitoring, port scans) with `ignoreip`.
+- Banned hosts are rejected by default. To drop their packets silently instead, use the commented line `banaction = %(banaction_allports)s[blocktype=drop]` in the jail (nftables; with iptables actions use `blocktype=DROP`).
 - The filter parameter `mode` must match the jail's backend: `mode=journal` with `backend = systemd`, `mode=file` (default) for the log file.
 
 The filter only matches lines whose label is `CONN`, anchored directly after the timestamp; an operational message that contains `CONN src_ip=...` never leads to a ban:
