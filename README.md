@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/logo.png" alt="honeyporter logo" width="200"></p>
+
 # honeyporter-rs
 
 honeyporter is a simple TCP honeypot written in Rust. It listens on a configurable set of ports where no real service runs, accepts every incoming TCP connection, closes it immediately and logs it. Its intended use is to block hostile systems with [`fail2ban`](https://github.com/fail2ban/fail2ban): anyone who connects to one of these ports has no legitimate reason to do so.
