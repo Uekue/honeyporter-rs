@@ -1,6 +1,6 @@
 # honeyporter-rs – Requirements
 
-Status: **M1 scope agreed.** Remaining open items: OPS-2c (fail2ban file location), OPS-5 (CI).
+Status: **M1 scope agreed.** Remaining open items: OPS-5 (CI).
 
 ## Status legend
 - **Confirmed** – agreed by the maintainer or stated in `README.md` / `Cargo.toml`
@@ -100,7 +100,8 @@ Issues assigned to M1 so far: #1 project setup.
 | OPS-2 | Provide everything needed to build a Debian package (`.deb`), preferably via a Cargo plugin. | M1 | Confirmed |
 | OPS-2a | Use `cargo-deb` with `[package.metadata.deb]` in `Cargo.toml`; the package installs the binary, the default config (`/etc/honeyporter/honeyporter.toml` as conffile), the systemd unit, and the example `fail2ban` and `logrotate` files. | M1 | Confirmed |
 | OPS-2b | The package installs `/etc/honeyporter/honeyporter.toml` as a commented template without active ports. The service is **not** enabled or started on install; the administrator configures ports first and then enables the service. | M1 | Confirmed |
-| OPS-2c | Install location of the `fail2ban` files: directly into `/etc/fail2ban/` (active immediately) or as examples under `/usr/share/doc/honeyporter/examples/`. | M1 | Open |
+| OPS-2c | The package installs the `fail2ban` filter and jails directly into `/etc/fail2ban/filter.d/` and `/etc/fail2ban/jail.d/` as conffiles, with both jails disabled. The administrator enables a jail in an own `/etc/fail2ban/jail.d/honeyporter.local`, so upgrades never ask about the jail file and the filter always matches the installed log format. | M1 | Confirmed |
+| OPS-2d | Package details: `Section: net`, `Suggests: fail2ban, logrotate`, logrotate config as conffile `/etc/logrotate.d/honeyporter`, README, CHANGELOG and both license texts under `/usr/share/doc/honeyporter/`. Upgrades restart the service only if it is running (`try-restart`); `remove` stops it; `purge` also removes the log files (`/var/log/private/honeyporter`, symlink `/var/log/honeyporter`). Tested in a Debian 13 VM: install, upgrade with a locally changed conffile, remove, purge, reinstall. | M1 | Proposed |
 | OPS-3 | The systemd unit uses `DynamicUser=yes`; no dedicated system user is created by the package. A log file must live in a directory managed via `LogsDirectory=honeyporter` (i.e. `/var/log/honeyporter/`). | M1 | Confirmed |
 | OPS-4 | Releases are published both as GitHub releases and on crates.io. The first release `0.1.0` is part of M1. | M1 | Confirmed |
 | OPS-5 | CI (e.g. GitHub Actions running fmt, clippy, tests, `.deb` build). | ? | Open |
