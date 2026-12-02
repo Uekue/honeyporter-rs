@@ -56,6 +56,7 @@ Code patterns established so far come from #3 (CLI and configuration). Extend th
 - Rule: maintain `CHANGELOG.md` in Keep a Changelog 1.0.0 format; new entries go under `## [unreleased]`.
 - Categories: only `### Added`, `### Changed`, `### Fixed`, `### Removed` (decided by user; `Deprecated` and `Security` from Keep a Changelog are not used). Not yet documented for external contributors (see Q12).
 - Every PR adds an entry; only very small changes may skip it, as an exception (decided by user).
+- `Changed`, `Fixed` and `Removed` describe differences to the previous release. Until the first release (0.1.0, #16) everything is new, so all entries go under `Added`; a change to an unreleased feature updates or extends its `Added` entry instead (decided by user).
 - Entry style: one line, user-facing, issue number at the end, e.g. `- Command-line options ... (#3)`.
 - Reference: `CHANGELOG.md`.
 
