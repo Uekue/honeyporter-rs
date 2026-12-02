@@ -19,5 +19,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Load test client (`examples/load_test.rs`) and procedure with results in `docs/load-test.md` (#10)
 - Example `fail2ban` filter and jails in `contrib/fail2ban/` for journald and log file; the filter only matches `CONN` lines and the journald jail only trusts entries of `honeyporter.service`; commented ban actions drop packets silently or also block Docker containers (#11)
 - systemd unit `contrib/systemd/honeyporter.service`: runs as a temporary unprivileged user (`DynamicUser=yes`) that may bind ports below 1024 (`CAP_NET_BIND_SERVICE`), provides `/var/log/honeyporter/` for the log file, reopens the log file on `systemctl reload`, restarts on failure except for an invalid configuration (exit code 2) and restricts the service with systemd sandboxing options (#12)
+- Example `logrotate` configuration `contrib/logrotate/honeyporter`: daily rotation of `/var/log/honeyporter/*.log` in `create` mode, 14 compressed files; reloads honeyporter after rotation only while the service is running (#13)
 
 [unreleased]: https://github.com/Uekue/honeyporter-rs/tree/main
