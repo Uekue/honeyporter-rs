@@ -22,3 +22,32 @@ tracing-subscriber = { version = "0.3.23", default-features = false, features = 
 
 [dev-dependencies]
 tokio = { version = "1.54.1", default-features = false, features = ["sync"] }
+
+# Debian package, built with `cargo deb` (cargo-deb).
+[package.metadata.deb]
+section = "net"
+priority = "optional"
+extended-description = """\
+honeyporter listens on a configurable set of TCP ports, closes every \
+connection right after the TCP handshake and logs it. fail2ban reads the log \
+and bans the source address. The package installs a systemd unit, which is \
+neither enabled nor started: configure the ports in \
+/etc/honeyporter/honeyporter.toml first. The fail2ban filter and jails are \
+installed to /etc/fail2ban/, with the jails disabled."""
+depends = "$auto"
+suggests = "fail2ban, logrotate"
+maintainer-scripts = "contrib/debian/"
+assets = [
+    ["target/release/honeyporter", "usr/bin/", "755"],
+    ["contrib/honeyporter.toml", "etc/honeyporter/", "644"],
+    ["contrib/logrotate/honeyporter", "etc/logrotate.d/", "644"],
+    ["contrib/fail2ban/filter.d/honeyporter.conf", "etc/fail2ban/filter.d/", "644"],
+    ["contrib/fail2ban/jail.d/honeyporter.conf", "etc/fail2ban/jail.d/", "644"],
+    ["README.md", "usr/share/doc/honeyporter/", "644"],
+    ["CHANGELOG.md", "usr/share/doc/honeyporter/", "644"],
+    ["LICENSE-MIT", "usr/share/doc/honeyporter/", "644"],
+    ["LICENSE-APACHE", "usr/share/doc/honeyporter/", "644"],
+]
+# Installed, but neither enabled nor started (OPS-2b); restarted on upgrade
+# only if it is running.
+systemd-units = { unit-scripts = "contrib/systemd/", enable = false, start = false }
