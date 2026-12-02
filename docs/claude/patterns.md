@@ -87,6 +87,8 @@ Never run systemd in a `--privileged` Docker container on the developer's deskto
 3. `virt-install --connect qemu:///session --import --osinfo debian13 --network none --graphics none --video vga --serial file,path=serial.log --noautoconsole …`. Without a video device (`--graphics none` alone) the Debian cloud kernel resets right after GRUB.
 4. Wait until `virsh -c qemu:///session domstate` is `shut off`, read the output between the markers, `virsh undefine` and delete the overlay.
 5. The test script checks: dynamic user and capabilities (`/proc/<pid>/status`: only `CAP_NET_BIND_SERVICE`, `NoNewPrivs: 1`, `Seccomp: 2`), ports < 1024 listening and logging, `systemctl stop` → exit code 0, log file in `/var/log/honeyporter/` (mode `0600`), rotation with `systemctl reload`, `systemd-analyze security`, no restart after exit code 2, restart after 10 s on a bind error. Connect with bash `/dev/tcp` (no `nc` in the cloud image); occupy a port with `python3`.
+6. Packages missing in the cloud image (e.g. `logrotate`): the VM has no network, so download the `.deb` files with an unprivileged container (`docker run --rm -v <dir>:/out debian:trixie sh -c 'apt-get update && cd /out && apt-get download logrotate libpopt0'`), put them on the seed ISO and `dpkg -i` them in the test script.
+7. Load during rotation: use `examples/load_test` (copy it to the seed ISO); a bash `/dev/tcp` loop is too slow, so rotations see no traffic. Rotate with `logrotate -f` every 0.1 s once the first `CONN` line exists, then count `CONN` lines over all files (`zcat -f`). Derived from #13.
 
 ## Testing
 - Unit tests live in `#[cfg(test)] mod tests` at the end of each module; test names describe the behavior (`rejects_duplicate_ports`).

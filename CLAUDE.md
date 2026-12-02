@@ -3,7 +3,7 @@
 
 Simple TCP honeypot written in Rust (crate/binary name `honeyporter`). It accepts TCP connections on a configurable set of ports, closes them immediately and logs every connection, so that hostile hosts can be banned with `fail2ban` (source: `README.md`, `Cargo.toml` `description`).
 
-**Project state:** implementation of milestone M1 (GitHub milestone `M1 - Basic Functionality`, issues #3–#17). Done: CLI (#3), shared logging (#17), config file (#4), `CONN` events (#5), listeners (#6), bind error modes (#7), log rotation (#8), graceful shutdown (#9), accept error hardening and load test (#10), fail2ban filter and jails (#11) – honeyporter is functional. In progress: systemd unit (#12). Next: logrotate (#13), Debian package (#14), docs (#15), release (#16).
+**Project state:** implementation of milestone M1 (GitHub milestone `M1 - Basic Functionality`, issues #3–#17). Done: CLI (#3), shared logging (#17), config file (#4), `CONN` events (#5), listeners (#6), bind error modes (#7), log rotation (#8), graceful shutdown (#9), accept error hardening and load test (#10), fail2ban filter and jails (#11), systemd unit (#12) – honeyporter is functional. In progress: logrotate (#13). Next: Debian package (#14), docs (#15), release (#16).
 
 ## Stack
 - Rust, edition 2024, MSRV 1.85 (`Cargo.toml` `rust-version`). Do not use language/std features newer than 1.85. No `rust-toolchain.toml`.
@@ -39,6 +39,7 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 - `examples/load_test.rs` – load test client; procedure and results in `docs/load-test.md`
 - `contrib/fail2ban/` – example fail2ban filter (`filter.d/honeyporter.conf`, parameter `mode=file|journal`) and jails (`jail.d/honeyporter.conf`, both disabled)
 - `contrib/systemd/honeyporter.service` – systemd unit (`DynamicUser`, `CAP_NET_BIND_SERVICE`, `LogsDirectory=honeyporter`, `ExecReload` → `SIGHUP`, sandboxing); expects the binary at `/usr/bin/honeyporter`
+- `contrib/logrotate/honeyporter` – logrotate config for `/var/log/honeyporter/*.log` (`create` mode, `postrotate` reloads the service only while it is active)
 - `docs/images/` – README logo (`logo.png`, 400 px wide, compressed with `pngquant`, shown 200 px wide); `docs/images/tmp/` holds local working files (original resolution, SVG redraw) and is git-ignored
 - `CHANGELOG.md` – Keep a Changelog format, `[unreleased]` section, categories `Added`/`Changed`/`Fixed`/`Removed` only
 - `CONTRIBUTING.md` – contributor workflow (fork, branch, fmt, clippy, test, PR against `main`)
