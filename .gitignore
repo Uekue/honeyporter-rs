@@ -25,3 +25,6 @@ rustc-ice-*.txt
 
 # Claude Code local settings
 .claude/
+
+# Local working files for images (e.g. logo in original resolution)
+/docs/images/tmp/

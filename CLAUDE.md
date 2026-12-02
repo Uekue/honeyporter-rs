@@ -38,6 +38,7 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 - `tests/` – end-to-end tests that run the built binary (`CARGO_BIN_EXE_honeyporter`): `shutdown.rs` (signals via `kill`), `accept_errors.rs` (`EMFILE` via `prlimit`); shared helpers in `tests/common/mod.rs`
 - `examples/load_test.rs` – load test client; procedure and results in `docs/load-test.md`
 - `contrib/fail2ban/` – example fail2ban filter (`filter.d/honeyporter.conf`, parameter `mode=file|journal`) and jails (`jail.d/honeyporter.conf`, both disabled)
+- `docs/images/` – README logo (`logo.png`, 400 px wide, compressed with `pngquant`, shown 200 px wide); `docs/images/tmp/` holds local working files (original resolution, SVG redraw) and is git-ignored
 - `CHANGELOG.md` – Keep a Changelog format, `[unreleased]` section, categories `Added`/`Changed`/`Fixed`/`Removed` only
 - `CONTRIBUTING.md` – contributor workflow (fork, branch, fmt, clippy, test, PR against `main`)
 
@@ -62,7 +63,8 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 - Binding ports < 1024 needs root or `CAP_NET_BIND_SERVICE` on Linux; the systemd unit uses `DynamicUser=yes` plus `AmbientCapabilities=CAP_NET_BIND_SERVICE` (`docs/requirements.md` NFR-3). Tests must never need privileged ports.
 - Tests must not bind fixed well-known ports; use port `0` (OS-assigned) in tests to avoid conflicts (Assumption, no tests exist yet).
 - `Cargo.lock` is versioned (binary crate, decided by user); always commit it together with the `Cargo.toml` change that modifies it.
-- `target/` and `.idea/` are git-ignored; never commit them.
+- `target/`, `.idea/` and `docs/images/tmp/` are git-ignored; never commit them.
+- The repository uses the SHA-256 git object format, which cargo cannot read (`no (git) VCS found`): `cargo package`/`cargo publish` ignore `.gitignore` and pack every non-hidden file in the directory, including untracked ones. Check with `cargo package --list`; crate contents are defined in #16.
 
 ## Knowledge base
 - `CLAUDE.md` and `docs/claude/` are versioned and shared with all contributors (decided by user). Keep them in sync when code, commands or conventions change, and commit updates together with the related change.
