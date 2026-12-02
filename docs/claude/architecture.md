@@ -1,12 +1,12 @@
 <!-- project-onboarding: as-of=2026-12-01 commit=22c6a01 -->
 # Architecture
 
-Status: **nothing is implemented yet.** This file describes the *intended* design. Requirements and decisions are tracked in `docs/requirements.md`; update this file as soon as real code exists.
+Status: the binary is implemented (M1 issues #3–#11, #17); packaging is in progress (#12–#16). Requirements and decisions are tracked in `docs/requirements.md`.
 
 ## Components
 | Component | Purpose | Entry point | Runtime |
 |---|---|---|---|
-| `honeyporter` binary | Listen on configured TCP ports, accept, log, close | `src/main.rs` `main()` (template only) | Native Linux process, systemd service with `DynamicUser=yes`, Debian package (`docs/requirements.md` NFR-1, OPS-1–OPS-3) |
+| `honeyporter` binary | Listen on configured TCP ports, accept, log, close | `src/main.rs` `main()` | Native Linux process, systemd service with `DynamicUser=yes`, Debian package (`docs/requirements.md` NFR-1, OPS-1–OPS-3) |
 
 ## Data flows
 Intended flow (source: `README.md`):
@@ -38,7 +38,8 @@ Only completed handshakes are logged (userspace `accept`), not half-open SYN sca
 | Signals | in | `SIGHUP` reopens the log file; `SIGINT`/`SIGTERM` stop gracefully (FR-10a, FR-14a) | `src/signals.rs` |
 
 ## Deployment topology
-- Planned for M1: Linux service under systemd, distributed as Debian package built with `cargo-deb` (proposed), see `docs/requirements.md` section 5. Nothing exists yet; no CI (see Q10).
+- Linux service under systemd: `contrib/systemd/honeyporter.service` (OPS-1, OPS-3, NFR-3). The unit runs as `DynamicUser=yes` with only `CAP_NET_BIND_SERVICE`, logs to the journal by default (stdout) or to `/var/log/honeyporter/` (`LogsDirectory=honeyporter`), maps `systemctl reload` to `SIGHUP` (log file reopen) and does not restart after exit code 2 (invalid configuration).
+- Planned for M1: Debian package built with `cargo-deb` (proposed, #14) that installs the unit to `/usr/lib/systemd/system/`, see `docs/requirements.md` section 5. No CI (see Q10).
 - Distribution: GitHub releases and crates.io (`docs/requirements.md` OPS-4); source on GitHub `Uekue/honeyporter-rs` (`Cargo.toml` `repository`).
 
 ## Configuration

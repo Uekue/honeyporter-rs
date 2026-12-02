@@ -203,11 +203,30 @@ When logging to stdout, `SIGHUP` is ignored.
 
 ## Running as a systemd service
 
-The included systemd unit runs honeyporter without root privileges:
+The unit [`contrib/systemd/honeyporter.service`](contrib/systemd/honeyporter.service) runs honeyporter without root privileges. The Debian package installs it; to install it manually:
+
+```bash
+sudo install -m 644 contrib/systemd/honeyporter.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now honeyporter
+```
+
+The unit expects the binary at `/usr/bin/honeyporter`. If it is installed elsewhere (e.g. with `cargo install`), override `ExecStart` with `sudo systemctl edit honeyporter`:
+
+```ini
+[Service]
+ExecStart=
+ExecStart=/usr/local/bin/honeyporter
+```
+
+What the unit does:
 
 - `DynamicUser=yes`: systemd creates a temporary unprivileged user for the service.
-- `AmbientCapabilities=CAP_NET_BIND_SERVICE`: allows binding ports below 1024.
-- `LogsDirectory=honeyporter`: provides `/var/log/honeyporter/` for the log file.
+- `AmbientCapabilities=CAP_NET_BIND_SERVICE`: allows binding ports below 1024; no other capability is available.
+- Logs go to the journal by default. For a log file, set `log_file = "/var/log/honeyporter/honeyporter.log"`: `LogsDirectory=honeyporter` provides this directory, and only the service and root can read or write the file.
+- `systemctl reload honeyporter` sends `SIGHUP`, which reopens the log file (see [Log file and log rotation](#log-file-and-log-rotation)).
+- On failure, e.g. when a port is in use, systemd restarts honeyporter after 10 seconds. An invalid configuration (exit code `2`) is not restarted; fix it and start the service again.
+- Sandboxing: read-only file system except the log directory, no access to home directories, devices or kernel settings, only IPv4/IPv6 sockets, system call filter. `systemd-analyze security honeyporter` rates the unit `1.4 OK`.
 
 When you run honeyporter manually and want to use ports below 1024, either run it as root or grant the capability to the binary:
 

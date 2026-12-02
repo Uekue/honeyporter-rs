@@ -3,7 +3,7 @@
 
 Simple TCP honeypot written in Rust (crate/binary name `honeyporter`). It accepts TCP connections on a configurable set of ports, closes them immediately and logs every connection, so that hostile hosts can be banned with `fail2ban` (source: `README.md`, `Cargo.toml` `description`).
 
-**Project state:** implementation of milestone M1 (GitHub milestone `M1 - Basic Functionality`, issues #3–#17). Done: CLI (#3), shared logging (#17), config file (#4), `CONN` events (#5), listeners (#6), bind error modes (#7), log rotation (#8), graceful shutdown (#9), accept error hardening and load test (#10), fail2ban filter and jails (#11) – honeyporter is functional. Next: systemd unit (#12), logrotate (#13), Debian package (#14), docs (#15), release (#16).
+**Project state:** implementation of milestone M1 (GitHub milestone `M1 - Basic Functionality`, issues #3–#17). Done: CLI (#3), shared logging (#17), config file (#4), `CONN` events (#5), listeners (#6), bind error modes (#7), log rotation (#8), graceful shutdown (#9), accept error hardening and load test (#10), fail2ban filter and jails (#11) – honeyporter is functional. In progress: systemd unit (#12). Next: logrotate (#13), Debian package (#14), docs (#15), release (#16).
 
 ## Stack
 - Rust, edition 2024, MSRV 1.85 (`Cargo.toml` `rust-version`). Do not use language/std features newer than 1.85. No `rust-toolchain.toml`.
@@ -38,6 +38,7 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 - `tests/` – end-to-end tests that run the built binary (`CARGO_BIN_EXE_honeyporter`): `shutdown.rs` (signals via `kill`), `accept_errors.rs` (`EMFILE` via `prlimit`); shared helpers in `tests/common/mod.rs`
 - `examples/load_test.rs` – load test client; procedure and results in `docs/load-test.md`
 - `contrib/fail2ban/` – example fail2ban filter (`filter.d/honeyporter.conf`, parameter `mode=file|journal`) and jails (`jail.d/honeyporter.conf`, both disabled)
+- `contrib/systemd/honeyporter.service` – systemd unit (`DynamicUser`, `CAP_NET_BIND_SERVICE`, `LogsDirectory=honeyporter`, `ExecReload` → `SIGHUP`, sandboxing); expects the binary at `/usr/bin/honeyporter`
 - `docs/images/` – README logo (`logo.png`, 400 px wide, compressed with `pngquant`, shown 200 px wide); `docs/images/tmp/` holds local working files (original resolution, SVG redraw) and is git-ignored
 - `CHANGELOG.md` – Keep a Changelog format, `[unreleased]` section, categories `Added`/`Changed`/`Fixed`/`Removed` only
 - `CONTRIBUTING.md` – contributor workflow (fork, branch, fmt, clippy, test, PR against `main`)
@@ -61,6 +62,7 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 - Connection events must always reach the log: emit them only via `logging::log_connection` (target `CONN_TARGET`, level `ERROR`), never filter or relabel this target, never enable `tracing`'s `max_level_off`/`release_max_level_off` features. Only `CONN_TARGET` events may carry the `CONN` label.
 - Do not use `println!`/`eprintln!` for messages once the logger is running; use `tracing` macros. `eprintln!` is only for errors before `logging::init` and inside the log writer itself.
 - Binding ports < 1024 needs root or `CAP_NET_BIND_SERVICE` on Linux; the systemd unit uses `DynamicUser=yes` plus `AmbientCapabilities=CAP_NET_BIND_SERVICE` (`docs/requirements.md` NFR-3). Tests must never need privileged ports.
+- Never run systemd in a `--privileged` container on the developer's machine (it took over the host's VTs and input devices and ended the desktop session); test the systemd unit in a libvirt session VM (`docs/claude/patterns.md`, "How to test the systemd unit").
 - Tests must not bind fixed well-known ports; use port `0` (OS-assigned) in tests to avoid conflicts (Assumption, no tests exist yet).
 - `Cargo.lock` is versioned (binary crate, decided by user); always commit it together with the `Cargo.toml` change that modifies it.
 - `target/`, `.idea/` and `docs/images/tmp/` are git-ignored; never commit them.
