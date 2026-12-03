@@ -25,7 +25,7 @@ pub struct Cli {
     pub continue_on_bind_error: bool,
 
     /// Exit if a port cannot be bound (default). Overrides
-    /// `continue_on_bind_error = true` from the configuration file.
+    /// continue_on_bind_error = true from the configuration file.
     #[arg(long)]
     pub halt_on_bind_error: bool,
 
