@@ -12,7 +12,17 @@ use crate::config::LogLevel;
 
 /// Simple TCP honeypot: accepts connections on the configured ports, closes
 /// them immediately and logs every connection for fail2ban.
-// The doc comment above is shown by `--help`; keep it user-facing.
+///
+/// honeyporter listens on TCP ports where no real service runs. When a TCP
+/// handshake completes, it closes the connection immediately, without sending
+/// or reading any data, and writes one log line. fail2ban reads the log and
+/// bans the source address; honeyporter itself does not ban anyone.
+///
+/// Only completed TCP handshakes are detected; half-open SYN scans are not
+/// logged. honeyporter listens on IPv4 on all local addresses.
+// The doc comment above is user-facing: its first paragraph is shown by `-h`
+// and in the NAME section of the man page, all paragraphs by `--help` and in
+// the DESCRIPTION section of the man page.
 #[derive(Debug, Default, Parser)]
 #[command(version)]
 pub struct Cli {
