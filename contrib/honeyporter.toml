@@ -1,0 +1,30 @@
+# honeyporter configuration file.
+#
+# honeyporter reads this file at startup. Command-line arguments override its
+# values. Unknown keys and invalid values are errors: honeyporter exits with
+# code 2 and names the position of the problem. Apply changes with
+#   sudo systemctl restart honeyporter
+#
+# Every connection to one of the ports is logged and leads to a ban by fail2ban
+# (see /etc/fail2ban/jail.d/honeyporter.conf), so never use ports of real
+# services on this host.
+
+# Ports to listen on (1-65535, no duplicates). Required: honeyporter does not
+# start without at least one port. Ports below 1024 work with the systemd unit
+# (CAP_NET_BIND_SERVICE).
+# ports = [23, 2323, 3389]
+
+# Skip ports that cannot be bound (e.g. already in use) instead of exiting.
+# Default: false
+# continue_on_bind_error = false
+
+# Write the log to this file instead of stdout (the journal under systemd).
+# With the systemd unit, /var/log/honeyporter/ is the only writable directory;
+# /etc/logrotate.d/honeyporter rotates the file. Use the fail2ban jail
+# "honeyporter-file" for it instead of "honeyporter".
+# log_file = "/var/log/honeyporter/honeyporter.log"
+
+# Level of operational messages: "error", "warn", "info", "debug" or "trace".
+# Connection events (CONN) are always logged. -v/-q override this value.
+# Default: "info"
+# log_level = "info"

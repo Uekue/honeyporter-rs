@@ -42,11 +42,25 @@ Download the `.deb` from the [GitHub releases](https://github.com/Uekue/honeypor
 sudo apt install ./honeyporter_<version>_amd64.deb
 ```
 
-The package installs the binary, a systemd unit and a commented configuration template at `/etc/honeyporter/honeyporter.toml`. The service is **not** enabled automatically: configure your ports first (see [Configuration](#configuration)), then start it:
+The package installs:
+
+| Path | Content |
+|---|---|
+| `/usr/bin/honeyporter` | the binary |
+| `/usr/lib/systemd/system/honeyporter.service` | systemd unit, see [Running as a systemd service](#running-as-a-systemd-service) |
+| `/etc/honeyporter/honeyporter.toml` | commented configuration template without active ports |
+| `/etc/fail2ban/filter.d/honeyporter.conf`, `/etc/fail2ban/jail.d/honeyporter.conf` | fail2ban filter and jails (both disabled), see [fail2ban integration](#fail2ban-integration) |
+| `/etc/logrotate.d/honeyporter` | logrotate configuration, see [Log file and log rotation](#log-file-and-log-rotation) |
+
+The service is **not** enabled or started on install, because honeyporter needs at least one port. Configure your ports in `/etc/honeyporter/honeyporter.toml` first (see [Configuration](#configuration)), then enable and start it:
 
 ```bash
 sudo systemctl enable --now honeyporter
 ```
+
+- The files in `/etc` are configuration files of the package: upgrades keep your changes. If the packaged version changed as well, `apt` asks which one to keep.
+- An upgrade restarts the service if it is running; a stopped service stays stopped.
+- `sudo apt purge honeyporter` also removes the configuration and the log files in `/var/log/honeyporter/`. Remove your own `/etc/fail2ban/jail.d/honeyporter.local` (see [fail2ban integration](#fail2ban-integration)) yourself.
 
 ### From crates.io
 
@@ -64,12 +78,14 @@ cd honeyporter-rs
 cargo build --release
 ```
 
-To build a Debian package yourself:
+To build the Debian package yourself (configuration in `[package.metadata.deb]` in `Cargo.toml`):
 
 ```bash
 cargo install cargo-deb
 cargo deb
 ```
+
+The package is written to `target/debian/honeyporter_<version>-1_amd64.deb`.
 
 ## Configuration
 
@@ -247,7 +263,7 @@ sudo setcap cap_net_bind_service=+ep /usr/bin/honeyporter
 
 ## fail2ban integration
 
-[`contrib/fail2ban/`](contrib/fail2ban/) contains a filter and a jail configuration, tested with fail2ban 1.1. Copy them to `/etc/fail2ban/filter.d/` and `/etc/fail2ban/jail.d/`, enable the jail that matches your log setup and reload fail2ban:
+[`contrib/fail2ban/`](contrib/fail2ban/) contains a filter and a jail configuration with two jails, tested with fail2ban 1.1. The Debian package installs them to `/etc/fail2ban/filter.d/` and `/etc/fail2ban/jail.d/` with both jails disabled; otherwise copy them there. Enable the jail that matches your log setup:
 
 | Jail | honeyporter logs to | fail2ban reads |
 |---|---|---|
@@ -255,9 +271,22 @@ sudo setcap cap_net_bind_service=+ep /usr/bin/honeyporter
 | `honeyporter-file` | log file (`--log-file`) | `/var/log/honeyporter/*.log` |
 
 ```ini
-# /etc/fail2ban/jail.d/honeyporter.conf (excerpt)
+# /etc/fail2ban/jail.d/honeyporter.local
 [honeyporter]
-enabled   = true
+enabled = true
+```
+
+```bash
+sudo systemctl reload fail2ban
+```
+
+Settings in `honeyporter.local` override `honeyporter.conf`, and package upgrades never touch them. Don't edit `honeyporter.conf` itself: with your changes there, every upgrade that changes the file asks which version to keep. If fail2ban finds `honeyporter.local` but no filter (e.g. after `apt purge honeyporter`), it logs an error and skips the jail.
+
+The jail in `/etc/fail2ban/jail.d/honeyporter.conf` (excerpt):
+
+```ini
+[honeyporter]
+enabled   = false
 filter    = honeyporter[mode=journal]
 backend   = systemd
 maxretry  = 1
@@ -267,7 +296,7 @@ banaction = %(banaction_allports)s
 
 - `maxretry = 1` bans a host on its first connection: there is no legitimate reason to connect to a honeypot port. `banaction_allports` blocks the host on all ports, not only on the honeypot port.
 - Make sure the honeypot ports are not used by real services, and exclude your own addresses (monitoring, port scans) with `ignoreip`.
-- Banned hosts are rejected by default. To drop their packets silently instead, use the commented line `banaction = %(banaction_allports)s[blocktype=drop]` in the jail (nftables; with iptables actions use `blocktype=DROP`).
+- Banned hosts are rejected by default. To drop their packets silently instead, set the commented line `banaction = %(banaction_allports)s[blocktype=drop]` of the jail in `honeyporter.local` (nftables; with iptables actions use `blocktype=DROP`).
 - On a host running Docker, banned hosts can still reach the containers unless you change the ban action, see [Docker](#docker).
 - The filter parameter `mode` must match the jail's backend: `mode=journal` with `backend = systemd`, `mode=file` (default) for the log file.
 
@@ -301,7 +330,7 @@ Then restart fail2ban with `systemctl restart fail2ban`: a reload cannot change 
   sudo nft add table inet f2b-check && sudo nft add chain inet f2b-check c '{ type filter hook prerouting priority -150; }' && sudo nft add rule inet f2b-check c reject; echo $?; sudo nft delete table inet f2b-check
   ```
   If adding the rule fails (non-zero exit code), add `blocktype = drop` to the `[Init]` section.
-- To change only the honeyporter jail instead, use the commented line `banaction = %(banaction_allports)s[blocktype=drop, table=f2b-honeyporter, chain_hook=prerouting, chain_priority=-150]` in the jail. It uses its own table, because the other jails share the default chain on the `input` hook.
+- To change only the honeyporter jail instead, set the commented line `banaction = %(banaction_allports)s[blocktype=drop, table=f2b-honeyporter, chain_hook=prerouting, chain_priority=-150]` of the jail in `honeyporter.local`. It uses its own table, because the other jails share the default chain on the `input` hook.
 
 ## Limitations
 

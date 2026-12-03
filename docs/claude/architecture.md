@@ -39,7 +39,7 @@ Only completed handshakes are logged (userspace `accept`), not half-open SYN sca
 
 ## Deployment topology
 - Linux service under systemd: `contrib/systemd/honeyporter.service` (OPS-1, OPS-3, NFR-3). The unit runs as `DynamicUser=yes` with only `CAP_NET_BIND_SERVICE`, logs to the journal by default (stdout) or to `/var/log/honeyporter/` (`LogsDirectory=honeyporter`), maps `systemctl reload` to `SIGHUP` (log file reopen) and does not restart after exit code 2 (invalid configuration).
-- Planned for M1: Debian package built with `cargo-deb` (proposed, #14) that installs the unit to `/usr/lib/systemd/system/`, see `docs/requirements.md` section 5. No CI (see Q10).
+- Debian package built with `cargo deb` (`Cargo.toml` `[package.metadata.deb]`, OPS-2–OPS-2d): binary to `/usr/bin/`, unit to `/usr/lib/systemd/system/` (neither enabled nor started; upgrades `try-restart` it), conffiles `/etc/honeyporter/honeyporter.toml` (template without ports, so the service exits with code 2 until ports are configured), `/etc/fail2ban/{filter,jail}.d/honeyporter.conf` (jails disabled, enabled via the admin's own `jail.d/honeyporter.local`) and `/etc/logrotate.d/honeyporter`; purge removes the log files. No CI (see Q10).
 - Distribution: GitHub releases and crates.io (`docs/requirements.md` OPS-4); source on GitHub `Uekue/honeyporter-rs` (`Cargo.toml` `repository`).
 
 ## Configuration

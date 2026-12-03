@@ -1,0 +1,13 @@
+#!/bin/sh
+# postrm of the honeyporter Debian package. cargo-deb inserts the systemd
+# handling at the debhelper token below.
+set -e
+
+#DEBHELPER#
+
+if [ "$1" = "purge" ]; then
+    # Log files of the service: LogsDirectory=honeyporter with DynamicUser=yes
+    # keeps them in /var/log/private/honeyporter, /var/log/honeyporter is a
+    # symlink to it.
+    rm -rf /var/log/private/honeyporter /var/log/honeyporter
+fi
