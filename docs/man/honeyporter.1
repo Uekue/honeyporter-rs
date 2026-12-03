@@ -1,0 +1,163 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.\" Source of the man page honeyporter(1): docs/man/honeyporter.1.in.
+.\" src/man.rs fills in the version and the sections that clap_mangen renders
+.\" from src/cli.rs and writes docs/man/honeyporter.1; never edit that file.
+.\" Regenerate it with: UPDATE_MAN_PAGE=1 cargo test man_page
+.TH honeyporter 1 "" "honeyporter 0.0.0-dev" "User Commands"
+.SH NAME
+honeyporter \- Simple TCP honeypot: accepts connections on the configured ports, closes them immediately and logs every connection for fail2ban
+.SH SYNOPSIS
+\fBhoneyporter\fR [\fB\-\-port\fR] [\fB\-\-continue\-on\-bind\-error\fR] [\fB\-\-halt\-on\-bind\-error\fR] [\fB\-\-log\-file\fR] [\fB\-\-config\fR] [\fB\-v\fR|\fB\-\-verbose\fR]... [\fB\-q\fR|\fB\-\-quiet\fR]... [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR]
+.SH DESCRIPTION
+Simple TCP honeypot: accepts connections on the configured ports, closes them immediately and logs every connection for fail2ban.
+.PP
+honeyporter listens on TCP ports where no real service runs. When a TCP handshake completes, it closes the connection immediately, without sending or reading any data, and writes one log line. fail2ban reads the log and bans the source address; honeyporter itself does not ban anyone.
+.PP
+Only completed TCP handshakes are detected; half\-open SYN scans are not logged. honeyporter listens on IPv4 on all local addresses.
+.SH OPTIONS
+.TP
+\fB\-\-port\fR \fI<PORT>\fR
+TCP port to listen on. Can be given multiple times
+.TP
+\fB\-\-continue\-on\-bind\-error\fR
+Skip ports that cannot be bound instead of exiting
+.TP
+\fB\-\-halt\-on\-bind\-error\fR
+Exit if a port cannot be bound (default). Overrides continue_on_bind_error = true from the configuration file
+.TP
+\fB\-\-log\-file\fR \fI<PATH>\fR
+Write the log to this file instead of stdout
+.TP
+\fB\-\-config\fR \fI<PATH>\fR
+Read this configuration file instead of the default one
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+Show more log messages (\-v: debug, \-vv: trace). Connection events are always logged
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+Show fewer log messages (\-q: warnings and errors, \-qq: errors only). Connection events are always logged
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.SH "CONFIGURATION FILE"
+.PP
+Without \fB\-\-config\fR, honeyporter reads \fI/etc/honeyporter/honeyporter.toml\fR if it exists;
+otherwise only the command-line arguments are used.
+A file given with \fB\-\-config\fR must exist.
+The file is in TOML format, all keys are optional, and command-line arguments override its values.
+Relative paths are resolved against the working directory ("/" under systemd).
+Unknown keys and invalid values are errors:
+honeyporter exits with status 2 and names the position of the problem.
+.TP
+\fBports = [23, 2323, 3389]\fR
+Ports to listen on (1\(en65535, no duplicates).
+At least one port is required, here or with \fB\-\-port\fR.
+Ports given with \fB\-\-port\fR replace this list.
+.TP
+\fBcontinue_on_bind_error = false\fR
+Skip ports that cannot be bound (already in use, missing permission) with a warning instead of exiting.
+honeyporter still exits if no port can be bound at all.
+\fB\-\-continue\-on\-bind\-error\fR and \fB\-\-halt\-on\-bind\-error\fR override this value.
+Default: false.
+.TP
+\fBlog_file = "/var/log/honeyporter/honeyporter.log"\fR
+Append the log to this file instead of writing it to stdout.
+\fB\-\-log\-file\fR overrides this value.
+Default: stdout.
+.TP
+\fBlog_level = "info"\fR
+Level of operational messages: "error", "warn", "info", "debug" or "trace".
+\fB\-v\fR and \fB\-q\fR override this value.
+Connection events are always logged.
+Default: "info".
+.SH "LOG FORMAT"
+.PP
+honeyporter writes one shared log for connections and operational messages.
+Every entry is one line:
+\fItimestamp label\fR [\fImessage\fR] [\fIkey\fR=\fIvalue\fR ...].
+The timestamp is RFC 3339 in UTC with second precision.
+The label is a log level (ERROR, WARN, INFO, DEBUG, TRACE) or CONN.
+Every accepted connection produces one CONN line:
+.PP
+.RS 4
+.nf
+2026\-12\-01T10:15:03Z CONN src_ip=192.168.1.50 src_port=51234 dst_ip=192.168.1.10 dst_port=23
+.fi
+.RE
+.PP
+CONN lines are always logged, independent of \fB\-v\fR, \fB\-q\fR and log_level.
+Only connection events are labelled CONN.
+Control characters in messages are escaped, so an entry never spans several lines.
+The CONN line format is a stable interface for fail2ban filters:
+future versions only append new fields at the end of the line.
+.PP
+Errors before the log is set up (e.g.\& an invalid configuration) are printed to stderr.
+If the log file cannot be written (e.g.\& disk full), honeyporter keeps accepting connections,
+writes the affected lines to stderr and retries the file with every new line.
+.SH SIGNALS
+.TP
+\fBSIGHUP\fR
+Reopen the log file, e.g.\& after logrotate moved it (systemctl reload honeyporter).
+Ignored when logging to stdout.
+.TP
+\fBSIGINT\fR, \fBSIGTERM\fR
+Stop accepting connections, write all pending log lines and exit with status 0.
+.SH "EXIT STATUS"
+.TP
+\fB0\fR
+Stopped by SIGINT or SIGTERM, or \fB\-\-help\fR or \fB\-\-version\fR.
+.TP
+\fB1\fR
+Startup or runtime error, e.g.\& a port cannot be bound, the log file cannot be opened,
+or all listeners stopped unexpectedly.
+.TP
+\fB2\fR
+Invalid command-line arguments or configuration.
+.SH FILES
+.TP
+\fI/etc/honeyporter/honeyporter.toml\fR
+Default configuration file.
+.TP
+\fI/var/log/honeyporter/\fR
+Log directory of the systemd service (LogsDirectory=), for log_file.
+.TP
+\fI/usr/lib/systemd/system/honeyporter.service\fR
+systemd unit: runs honeyporter as a dynamic unprivileged user that may bind ports below 1024.
+Not enabled by the Debian package.
+.TP
+\fI/etc/fail2ban/filter.d/honeyporter.conf\fR, \fI/etc/fail2ban/jail.d/honeyporter.conf\fR
+fail2ban filter and jails, both jails disabled.
+Enable the jail "honeyporter" (journal) or "honeyporter\-file" (log file)
+in \fI/etc/fail2ban/jail.d/honeyporter.local\fR.
+.TP
+\fI/etc/logrotate.d/honeyporter\fR
+logrotate configuration for the log file.
+.TP
+\fI/usr/share/doc/honeyporter/README.md\fR
+Full documentation, including fail2ban setup.
+.SH EXAMPLES
+.PP
+Listen on three ports and log to stdout:
+.PP
+.RS 4
+.nf
+honeyporter \-\-port 23 \-\-port 2323 \-\-port 3389
+.fi
+.RE
+.PP
+Run the systemd service after setting ports in the configuration file:
+.PP
+.RS 4
+.nf
+sudo systemctl enable \-\-now honeyporter
+.fi
+.RE
+.SH "SEE ALSO"
+.PP
+\fBfail2ban\-client\fR(1), \fBjail.conf\fR(5), \fBlogrotate\fR(8), \fBsystemctl\fR(1), \fBsystemd.exec\fR(5)
+.PP
+https://github.com/Uekue/honeyporter\-rs

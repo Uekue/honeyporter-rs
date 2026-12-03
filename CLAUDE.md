@@ -3,12 +3,12 @@
 
 Simple TCP honeypot written in Rust (crate/binary name `honeyporter`). It accepts TCP connections on a configurable set of ports, closes them immediately and logs every connection, so that hostile hosts can be banned with `fail2ban` (source: `README.md`, `Cargo.toml` `description`).
 
-**Project state:** implementation of milestone M1 (GitHub milestone `M1 - Basic Functionality`, issues #3–#17). Done: CLI (#3), shared logging (#17), config file (#4), `CONN` events (#5), listeners (#6), bind error modes (#7), log rotation (#8), graceful shutdown (#9), accept error hardening and load test (#10), fail2ban filter and jails (#11), systemd unit (#12), logrotate config (#13) – honeyporter is functional. In progress: Debian package (#14). Next: docs (#15), release (#16).
+**Project state:** implementation of milestone M1 (GitHub milestone `M1 - Basic Functionality`, issues #3–#17). Done: CLI (#3), shared logging (#17), config file (#4), `CONN` events (#5), listeners (#6), bind error modes (#7), log rotation (#8), graceful shutdown (#9), accept error hardening and load test (#10), fail2ban filter and jails (#11), systemd unit (#12), logrotate config (#13), Debian package (#14) – honeyporter is functional. In progress: user docs and man page (#15). Next: release (#16).
 
 ## Stack
 - Rust, edition 2024, MSRV 1.85 (`Cargo.toml` `rust-version`). Do not use language/std features newer than 1.85. No `rust-toolchain.toml`.
 - Single binary crate, no library target, no workspace.
-- Dependencies: `clap` (derive) for the CLI; `tracing`, `tracing-subscriber` (`fmt`, `std`, `registry` only), `tracing-appender` and `time` (`formatting`) for logging. `serde` (derive) + `toml` (`parse`, `serde`, `std` only) for the config file. `tokio` (`rt-multi-thread`, `macros`, `net`, `time`, `signal` only; `sync` additionally as dev-dependency for tests) as async runtime. Check the `rust-version` of new crates (and their dependencies) against the MSRV.
+- Dependencies: `clap` (derive) for the CLI; `tracing`, `tracing-subscriber` (`fmt`, `std`, `registry` only), `tracing-appender` and `time` (`formatting`) for logging. `serde` (derive) + `toml` (`parse`, `serde`, `std` only) for the config file. `tokio` (`rt-multi-thread`, `macros`, `net`, `time`, `signal` only; `sync` additionally as dev-dependency for tests) as async runtime. `clap_mangen` (dev-dependency only) renders the clap sections of the man page in a test. Check the `rust-version` of new crates (and their dependencies) against the MSRV.
 - Dual license `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`).
 - IDE in use: RustRover (`.idea/` is git-ignored).
 
@@ -21,6 +21,7 @@ Simple TCP honeypot written in Rust (crate/binary name `honeyporter`). It accept
 | Format | `cargo fmt` (check: `cargo fmt --check`) | `CONTRIBUTING.md` §3 | verified (#3) |
 | Lint | `cargo clippy --all-targets -- -D warnings` | `CONTRIBUTING.md` §3 | verified (#3) |
 | Debian package | `cargo deb` (once: `cargo install cargo-deb`); output `target/debian/honeyporter_<version>-1_amd64.deb` | `README.md` "From source" | verified (#14) |
+| Regenerate man page | `UPDATE_MAN_PAGE=1 cargo test man_page` (after changing `src/cli.rs`, `docs/man/honeyporter.1.in` or the version) | `src/man.rs` | verified (#15) |
 | Load test | `cargo run --release --example load_test -- 127.0.0.1:<port> [connections] [threads]` | `docs/load-test.md` | verified (#10) |
 
 Local toolchain is newer than the MSRV (nightly); clippy's `incompatible_msrv` lint uses `rust-version` to flag newer std APIs.
@@ -29,12 +30,13 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 
 ## Directory map
 - `src/main.rs` – entry point (`#[tokio::main]`): parse CLI, load `Config`, init logging, install signal handlers, bind listeners, run until `SIGINT`/`SIGTERM`; maps errors to exit codes
-- `src/cli.rs` – `clap` derive definition (`Cli`); the struct doc comment is the `--help` text
+- `src/cli.rs` – `clap` derive definition (`Cli`); the struct doc comment is the help text (first paragraph: `-h` and man NAME; all paragraphs: `--help` and man DESCRIPTION)
 - `src/config.rs` – validated runtime configuration (`Config`, `LogTarget`, `LogLevel`, `ConfigError`)
 - `src/config_file.rs` – TOML file (`FileConfig`, all keys optional), `DEFAULT_CONFIG_PATH` (compile-time override `HONEYPORTER_DEFAULT_CONFIG`), `load`
 - `src/logging.rs` – shared log: line formatter (`LineFormat`), level filter with `CONN` exception, non-blocking writer with backpressure; `CONN_TARGET`, `log_connection`; `test_support` (test-only helpers for log assertions)
 - `src/listener.rs` – `bind_all` (one listener per port on `0.0.0.0`), `run` (one task per listener until the shutdown future completes), `serve` (accept → `log_connection` → drop)
 - `src/log_file.rs` – `ReopenableFile` (append mode, reopen on request, stderr fallback on write errors), `ReopenHandle`
+- `src/man.rs` – test-only (`#[cfg(test)]`): renders the man page `honeyporter(1)`: fills the placeholders of `docs/man/honeyporter.1.in` with the version and the sections `clap_mangen` renders from `Cli::command()`; test `man_page_is_up_to_date` compares the result with `docs/man/honeyporter.1`
 - `src/signals.rs` – signal handlers (`SIGHUP` → reopen log file, ignored when logging to stdout; `ShutdownSignals` for `SIGINT`/`SIGTERM`)
 - `tests/` – end-to-end tests that run the built binary (`CARGO_BIN_EXE_honeyporter`): `shutdown.rs` (signals via `kill`), `accept_errors.rs` (`EMFILE` via `prlimit`); shared helpers in `tests/common/mod.rs`
 - `examples/load_test.rs` – load test client; procedure and results in `docs/load-test.md`
@@ -44,6 +46,8 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 - `contrib/debian/postrm` – maintainer script: removes the log files on purge; cargo-deb replaces the debhelper token in it with the systemd snippets, so never write that token in a comment
 - `contrib/systemd/honeyporter.service` – systemd unit (`DynamicUser`, `CAP_NET_BIND_SERVICE`, `LogsDirectory=honeyporter`, `ExecReload` → `SIGHUP`, sandboxing); expects the binary at `/usr/bin/honeyporter`
 - `contrib/logrotate/honeyporter` – logrotate config for `/var/log/honeyporter/*.log` (`create` mode, `postrotate` reloads the service only while it is active)
+- `docs/man/honeyporter.1.in` – man page template (roff): all text except NAME, SYNOPSIS, DESCRIPTION and OPTIONS; placeholders `@VERSION@`, `@NAME@`, `@SYNOPSIS@`, `@DESCRIPTION@`, `@OPTIONS@`
+- `docs/man/honeyporter.1` – generated man page (never edit by hand), installed by the Debian package
 - `docs/images/` – README logo (`logo.png`, 400 px wide, compressed with `pngquant`, shown 200 px wide); `docs/images/tmp/` holds local working files (original resolution, SVG redraw) and is git-ignored
 - `CHANGELOG.md` – Keep a Changelog format, `[unreleased]` section, categories `Added`/`Changed`/`Fixed`/`Removed` only
 - `CONTRIBUTING.md` – contributor workflow (fork, branch, fmt, clippy, test, PR against `main`)
@@ -69,6 +73,7 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 - Binding ports < 1024 needs root or `CAP_NET_BIND_SERVICE` on Linux; the systemd unit uses `DynamicUser=yes` plus `AmbientCapabilities=CAP_NET_BIND_SERVICE` (`docs/requirements.md` NFR-3). Tests must never need privileged ports.
 - Never run systemd in a `--privileged` container on the developer's machine (it took over the host's VTs and input devices and ended the desktop session); test the systemd unit in a libvirt session VM (`docs/claude/patterns.md`, "How to test the systemd unit").
 - Tests must not bind fixed well-known ports; use port `0` (OS-assigned) in tests to avoid conflicts (Assumption, no tests exist yet).
+- `docs/man/honeyporter.1` contains the crate version and the `--help` texts: after changing `src/cli.rs`, the template `docs/man/honeyporter.1.in` or the version in `Cargo.toml`, regenerate it (`UPDATE_MAN_PAGE=1 cargo test man_page`), otherwise `cargo test` fails. `cargo deb` packages the versioned page without this check, so run `cargo test` before building a package. The template restates README facts (config keys, log format, signals, exit codes, files): keep both in sync.
 - `Cargo.lock` is versioned (binary crate, decided by user); always commit it together with the `Cargo.toml` change that modifies it.
 - `target/`, `.idea/` and `docs/images/tmp/` are git-ignored; never commit them.
 - The repository uses the SHA-256 git object format, which cargo cannot read (`no (git) VCS found`): `cargo package`/`cargo publish` ignore `.gitignore` and pack every non-hidden file in the directory, including untracked ones. Check with `cargo package --list`; crate contents are defined in #16.

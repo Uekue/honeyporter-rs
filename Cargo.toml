@@ -21,6 +21,7 @@ tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std", "registry"] }
 
 [dev-dependencies]
+clap_mangen = "0.3.4"
 tokio = { version = "1.54.1", default-features = false, features = ["sync"] }
 
 # Debian package, built with `cargo deb` (cargo-deb).
@@ -39,6 +40,7 @@ suggests = "fail2ban, logrotate"
 maintainer-scripts = "contrib/debian/"
 assets = [
     ["target/release/honeyporter", "usr/bin/", "755"],
+    ["docs/man/honeyporter.1", "usr/share/man/man1/", "644"],
     ["contrib/honeyporter.toml", "etc/honeyporter/", "644"],
     ["contrib/logrotate/honeyporter", "etc/logrotate.d/", "644"],
     ["contrib/fail2ban/filter.d/honeyporter.conf", "etc/fail2ban/filter.d/", "644"],

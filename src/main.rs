@@ -6,6 +6,8 @@ mod config_file;
 mod listener;
 mod log_file;
 mod logging;
+#[cfg(test)]
+mod man;
 mod signals;
 
 use std::process::ExitCode;

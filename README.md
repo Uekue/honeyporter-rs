@@ -4,8 +4,6 @@
 
 honeyporter is a simple TCP honeypot written in Rust. It listens on a configurable set of ports where no real service runs, accepts every incoming TCP connection, closes it immediately and logs it. Its intended use is to block hostile systems with [`fail2ban`](https://github.com/fail2ban/fail2ban): anyone who connects to one of these ports has no legitimate reason to do so.
 
-> **Status: under development.** This README describes the feature set planned for the first release (milestone M1, version `0.1.0`). Not everything described here is implemented yet. See [`docs/requirements.md`](docs/requirements.md) for the detailed requirements.
-
 ## How it works
 
 ```
@@ -21,7 +19,30 @@ attacker ──TCP handshake──▶ honeyporter (port N) ──log line──�
 
 honeyporter does not ban anyone itself. Banning is left to `fail2ban`.
 
-## Features (M1)
+## Quick start
+
+On Debian, with the [Debian package](#debian-package) and `fail2ban` installed:
+
+1. Choose ports where no real service runs on this host and set them in `/etc/honeyporter/honeyporter.toml`:
+   ```toml
+   ports = [23, 2323, 3389]
+   ```
+2. Start the service:
+   ```bash
+   sudo systemctl enable --now honeyporter
+   ```
+3. Enable the fail2ban jail in `/etc/fail2ban/jail.d/honeyporter.local`, excluding your own networks, and reload fail2ban:
+   ```ini
+   [honeyporter]
+   enabled  = true
+   ignoreip = 127.0.0.1/8 ::1 192.168.1.0/24
+   ```
+   ```bash
+   sudo systemctl reload fail2ban
+   ```
+4. Check: `journalctl -u honeyporter` shows one `CONN` line per connection, `sudo fail2ban-client status honeyporter` lists the banned hosts.
+
+## Features
 
 - Listens on any number of TCP ports (IPv4, all local addresses)
 - One stable, `fail2ban`-friendly log line per connection, labelled `CONN` and always logged
@@ -47,6 +68,7 @@ The package installs:
 | Path | Content |
 |---|---|
 | `/usr/bin/honeyporter` | the binary |
+| `/usr/share/man/man1/honeyporter.1.gz` | man page: `man honeyporter` |
 | `/usr/lib/systemd/system/honeyporter.service` | systemd unit, see [Running as a systemd service](#running-as-a-systemd-service) |
 | `/etc/honeyporter/honeyporter.toml` | commented configuration template without active ports |
 | `/etc/fail2ban/filter.d/honeyporter.conf`, `/etc/fail2ban/jail.d/honeyporter.conf` | fail2ban filter and jails (both disabled), see [fail2ban integration](#fail2ban-integration) |
@@ -93,6 +115,8 @@ honeyporter is configured with command-line arguments, a TOML configuration file
 
 ### Command-line arguments
 
+The man page `honeyporter(1)` (`man honeyporter` with the Debian package, otherwise `man -l docs/man/honeyporter.1`) summarizes options, configuration file, log format, signals and exit codes.
+
 | Option | Description | Default |
 |---|---|---|
 | `--port <PORT>` | Port to listen on. Can be given multiple times. | – (at least one port is required) |
@@ -133,7 +157,7 @@ How the configuration file is found:
 - **Without `--config`**, honeyporter reads `/etc/honeyporter/honeyporter.toml` if it exists. If it does not exist, only the command-line arguments are used.
 - **With `--config <PATH>`**, honeyporter reads the given file. If it does not exist or cannot be read, honeyporter exits with an error.
 - Relative paths (e.g. `log_file`) are resolved against the working directory of honeyporter, not against the location of the configuration file. Under systemd the working directory is `/`, so use absolute paths.
-- Unknown keys, invalid values (e.g. a misspelled `log_level`), invalid ports or an empty port list are errors: honeyporter exits with code `2` and a message that names the file and the position of the problem.
+- Unknown keys, invalid values (e.g. a misspelled `log_level`), invalid ports or an empty port list are errors: honeyporter exits with code `2`. For errors in the file, the message names the file and the position of the problem.
 
 The default path can be changed at build time with the environment variable `HONEYPORTER_DEFAULT_CONFIG`:
 
