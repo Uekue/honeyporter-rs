@@ -14,6 +14,8 @@ Code patterns established so far come from #3 (CLI and configuration). Extend th
 - Validate value ranges in clap where possible (e.g. `value_parser!(u16).range(1..)` for ports) so error messages are consistent, and repeat the check in `Config` for values from the config file.
 - CLI values that can also come from the config file are exposed as `Option` (e.g. `Cli::log_level()` returns `None` without `-v`/`-q`, `Cli::continue_on_bind_error()` returns `None` without `--continue-on-bind-error`/`--halt-on-bind-error`). Boolean settings get a pair of opposite flags (`conflicts_with`) so the CLI can override the file in both directions, so the file value applies unless the CLI sets one.
 - Reference: `src/cli.rs` `Cli`.
+- Help texts are also rendered into the man page (roff): write plain text, no Markdown backticks.
+- Man page: `src/man.rs` renders NAME, SYNOPSIS, DESCRIPTION and OPTIONS with `clap_mangen` and writes the `.TH` line itself (`clap_mangen` drops an empty date field, which shifts source and manual) and strips the roff preamble that every `render_*` call repeats. Further sections use `clap_mangen::roff` (`.SH`, `.PP`, `.TP`, `.nf`/`.fi` for examples). Check with `man -l docs/man/honeyporter.1` and `groff -man -ww -z docs/man/honeyporter.1`. Derived from #15.
 
 ## Configuration and validation
 - Rule: `Config` (`src/config.rs`) is the only validated form of the settings; code outside `cli`/`config` uses `Config`, never `Cli`. Construction validates and returns `Result<Config, ConfigError>`.
