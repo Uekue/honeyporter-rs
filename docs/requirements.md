@@ -25,7 +25,7 @@ attacker ──TCP handshake──▶ honeyporter (port N) ──log line──�
 | M1 | Minimal honeypot usable with `fail2ban` and installable as a Debian package: listen, accept, close, log (stdout or logrotate-safe file); CLI + TOML config; example `fail2ban` and systemd configuration; Debian packaging; first release `0.1.0` on GitHub and crates.io. | Confirmed |
 | M2+ | Port ranges (FR-8), IPv6 and configurable bind addresses (FR-9), further items to be defined. | Confirmed |
 
-Issues assigned to M1 so far: #1 project setup.
+M1 issues: GitHub milestone `M1 - Basic Functionality`.
 
 ## 3. Functional requirements
 
@@ -105,6 +105,7 @@ Issues assigned to M1 so far: #1 project setup.
 | OPS-3 | The systemd unit uses `DynamicUser=yes`; no dedicated system user is created by the package. A log file must live in a directory managed via `LogsDirectory=honeyporter` (i.e. `/var/log/honeyporter/`). | M1 | Confirmed |
 | OPS-4 | Releases are published both as GitHub releases and on crates.io. The first release `0.1.0` is part of M1. | M1 | Confirmed |
 | OPS-5 | CI (e.g. GitHub Actions running fmt, clippy, tests, `.deb` build). | ? | Open |
+| OPS-6 | Man page `honeyporter(1)` generated with `clap_mangen` (dev-dependency) from the `clap` definition: NAME, SYNOPSIS, DESCRIPTION and OPTIONS from `clap`, plus sections CONFIGURATION FILE, LOG FORMAT, SIGNALS, EXIT STATUS, FILES, EXAMPLES and SEE ALSO. The rendered page is versioned as `docs/man/honeyporter.1`; a test fails if it is out of date (regenerate with `UPDATE_MAN_PAGE=1 cargo test man_page`), so it is never edited by hand. The Debian package installs it as `/usr/share/man/man1/honeyporter.1.gz`. | M1 | Proposed |
 
 ## 6. Out of scope
 
