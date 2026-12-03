@@ -21,6 +21,7 @@ tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std", "registry"] }
 
 [dev-dependencies]
+clap_mangen = "0.3.4"
 tokio = { version = "1.54.1", default-features = false, features = ["sync"] }
 
 # Debian package, built with `cargo deb` (cargo-deb).
