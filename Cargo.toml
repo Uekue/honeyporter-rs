@@ -9,6 +9,24 @@ repository = "https://github.com/Uekue/honeyporter-rs/"
 license = "MIT OR Apache-2.0"
 keywords = ["honeypot", "fail2ban", "tcp", "intrusion-detection", "port-scan"]
 categories = ["command-line-utilities", "network-programming", "security"]
+# Crate contents: listed explicitly, because cargo cannot read this
+# repository (SHA-256 object format) and would otherwise ignore .gitignore.
+# Cargo.toml and Cargo.lock are always included.
+include = [
+    "/src/",
+    "/tests/",
+    "/examples/",
+    "/contrib/",
+    "/docs/man/",
+    "/docs/load-test.md",
+    "/docs/images/logo.png",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/CONTRIBUTING.md",
+    "/CODE_OF_CONDUCT.md",
+    "/LICENSE-MIT",
+    "/LICENSE-APACHE",
+]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
