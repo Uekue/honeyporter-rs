@@ -318,7 +318,7 @@ bantime   = 1d
 banaction = %(banaction_allports)s
 ```
 
-- `maxretry = 1` bans a host on its first connection: there is no legitimate reason to connect to a honeypot port. `banaction_allports` blocks the host on all ports, not only on the honeypot port.
+- `maxretry = 1` bans a host on its first connection: there is no legitimate reason to connect to a honeypot port. `banaction_allports` blocks the host on all ports, not only on the honeypot port. Which packets are blocked exactly (e.g. only TCP or all protocols, reject or drop) depends on your fail2ban ban action and its parameters; check it against your firewall setup.
 - Make sure the honeypot ports are not used by real services, and exclude your own addresses (monitoring, port scans) with `ignoreip`.
 - Banned hosts are rejected by default. To drop their packets silently instead, set the commented line `banaction = %(banaction_allports)s[blocktype=drop]` of the jail in `honeyporter.local` (nftables; with iptables actions use `blocktype=DROP`).
 - On a host running Docker, banned hosts can still reach the containers unless you change the ban action, see [Docker](#docker).
