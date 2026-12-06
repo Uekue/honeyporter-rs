@@ -66,7 +66,7 @@ Code patterns established so far come from #3 (CLI and configuration). Extend th
 
 ### How to make a change (contribution workflow)
 Derived from `CONTRIBUTING.md` and branch/commit history of issue #1 (`e852151`..`22c6a01`).
-1. Work on a branch per issue. Maintainer: `M<milestone>/#<issue>_<topic>` (e.g. `M1/#1_project_setup`); external contributors: `feature/<name>` per `CONTRIBUTING.md`.
+1. Work on a branch per issue. Maintainer: `M<milestone>/#<issue>_<topic>` (e.g. `M1/#1_project_setup`), releases `release/v<version>`; external contributors: `feature/<name>` per `CONTRIBUTING.md`.
 2. Commit in small, single-topic steps, message `#<issue> <Imperative summary>` (prefix mandatory on issue branches).
 3. Run `cargo fmt`, `cargo clippy`, `cargo test`.
 4. Add a `CHANGELOG.md` entry under `[unreleased]` (`Added`/`Changed`/`Fixed`/`Removed`); skip only for very small changes.
@@ -93,6 +93,14 @@ Never run systemd in a `--privileged` Docker container on the developer's deskto
 7. Load during rotation: use `examples/load_test` (copy it to the seed ISO); a bash `/dev/tcp` loop is too slow, so rotations see no traffic. Rotate with `logrotate -f` every 0.1 s once the first `CONN` line exists, then count `CONN` lines over all files (`zcat -f`). Derived from #13.
 8. Debian package (#14): put two builds on the seed ISO (`cargo deb -o <file>`, the second with `--deb-version <v>-2` and a changed `contrib/honeyporter.toml`, then restore the file) and install them with `apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold install ./x.deb` (`DEBIAN_FRONTEND=noninteractive`; works offline when all dependencies are installed). For a fail2ban ban in the VM, add a `dummy` interface with `192.168.1.50/24` and set `ignoreself = false`; it bans `127.0.0.1` as well, so `fail2ban-client stop <jail>` before later connection checks.
 
+### How to prepare a release
+Derived from #16 (0.1.0). Branch `release/v<version>`. No CI exists (OPS-5), so run every check by hand on the release commit.
+1. Set `version` in `Cargo.toml`, run `cargo build` (updates `Cargo.lock`) and `UPDATE_MAN_PAGE=1 cargo test man_page` (the man page contains the version).
+2. `CHANGELOG.md`: rename `[unreleased]` to `[x.y.z] - <date>`, add an empty `[unreleased]` above it, and the links `[unreleased]: …/compare/vx.y.z...HEAD` and `[x.y.z]: …/releases/tag/vx.y.z` (later releases: `…/compare/v<prev>...vx.y.z`).
+3. Regenerate `THIRD-PARTY-LICENSES.md` (CLAUDE.md, Commands) and check that `git diff` shows only expected changes. Then `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `groff -man -ww -z docs/man/honeyporter.1`, the MSRV check (CLAUDE.md, Commands).
+4. `cargo package --list` (only files from `include`), test the unpacked crate (`tar -xzf target/package/honeyporter-<v>.crate`, `cargo test --locked` and `cargo deb` inside), `cargo publish --dry-run`, `cargo deb`.
+5. After the merge, the maintainer publishes (`cargo publish`), tags `v<version>` on `main` and creates the GitHub release with the changelog section and the `.deb`. Then check the README on crates.io (logo via relative path).
+
 ## Testing
 - Unit tests live in `#[cfg(test)] mod tests` at the end of each module; test names describe the behavior (`rejects_duplicate_ports`).
 - CLI tests: `Cli::try_parse_from(...)` with a small `parse` helper, `Cli::command().debug_assert()` to validate the definition. Reference: `src/cli.rs` `tests`.
@@ -113,7 +121,7 @@ Never run systemd in a `--privileged` Docker container on the developer's deskto
   - Without issue context (example from `CONTRIBUTING.md`): `Add support for HTTP-Banner`
 - Co-author trailer for commits created with Claude: `Co-Authored-By: Claude Code <noreply@anthropic.com>`, without any model name or version (decided by user, 2026-12-01).
 - Branches (decided by user):
-  - Maintainer: `M<milestone>/#<issue>_<snake_case_topic>`, e.g. `M1/#1_project_setup`.
+  - Maintainer: `M<milestone>/#<issue>_<snake_case_topic>`, e.g. `M1/#1_project_setup`; releases: `release/v<version>`, e.g. `release/v0.1.0` (commits with the prefix of the release issue, e.g. `#16 `).
   - External contributors (forks): `feature/<name>` as documented in `CONTRIBUTING.md` §2.
   - Claude works for the maintainer, so use the maintainer scheme.
 - Default branch: `main` (`origin/main`).
