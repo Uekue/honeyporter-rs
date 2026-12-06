@@ -102,6 +102,8 @@ cd honeyporter-rs
 cargo build --release
 ```
 
+The `main` branch carries the version of the last release with the suffix `+dev` (e.g. `0.1.0+dev`), so a build from `main` never claims to be a release. To build a release, check out its tag first, e.g. `git checkout v0.1.0`.
+
 To build the Debian package yourself (configuration in `[package.metadata.deb]` in `Cargo.toml`):
 
 ```bash
