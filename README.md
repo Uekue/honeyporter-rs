@@ -87,8 +87,10 @@ sudo systemctl enable --now honeyporter
 ### From crates.io
 
 ```bash
-cargo install honeyporter
+cargo install --locked honeyporter
 ```
+
+`--locked` builds with the dependency versions HoneyPorter was tested with (`Cargo.lock`). Requires Rust 1.85 or newer. Only the binary is installed; the systemd unit and the fail2ban files are in the repository under `contrib/`.
 
 ### From source
 
