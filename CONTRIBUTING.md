@@ -56,6 +56,10 @@ git push origin feature/your-feature-name
 2. Open a Pull Request on GitHub against the `main` branch
 3. Provide a description of the changes and any relevant issue numbers
 
+## ⚖️ License
+
+HoneyPorter is licensed under either of the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)) or the MIT license ([LICENSE-MIT](LICENSE-MIT)), at your option. Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above (MIT OR Apache-2.0), without any additional terms or conditions.
+
 ## 🙌 Code of Conduct
 
 This project adheres to the [Contributor Covenant Code of Conduct](https://www.contributor-covenant.org/version/2/1/code_of_conduct/). By participating, you are expected to uphold this code.
