@@ -22,5 +22,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Example `logrotate` configuration `contrib/logrotate/honeyporter`: daily rotation of `/var/log/honeyporter/*.log` in `create` mode, 14 compressed files; reloads honeyporter after rotation only while the service is running (#13)
 - Debian package built with `cargo deb`: binary, systemd unit (neither enabled nor started on install), commented configuration template `/etc/honeyporter/honeyporter.toml` without active ports, fail2ban filter and disabled jails in `/etc/fail2ban/`, logrotate configuration; `purge` also removes the log files (#14)
 - Man page `honeyporter(1)`, generated from the command-line definition and installed by the Debian package; README quick start (#15)
+- Crate metadata and contents for crates.io; licenses of all dependencies in `THIRD-PARTY-LICENSES.md`, installed by the Debian package; license terms for contributions (#16)
 
 [unreleased]: https://github.com/Uekue/honeyporter-rs/tree/main

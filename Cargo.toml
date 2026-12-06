@@ -26,6 +26,7 @@ include = [
     "/CODE_OF_CONDUCT.md",
     "/LICENSE-MIT",
     "/LICENSE-APACHE",
+    "/THIRD-PARTY-LICENSES.md",
 ]
 
 [dependencies]
@@ -67,6 +68,7 @@ assets = [
     ["CHANGELOG.md", "usr/share/doc/honeyporter/", "644"],
     ["LICENSE-MIT", "usr/share/doc/honeyporter/", "644"],
     ["LICENSE-APACHE", "usr/share/doc/honeyporter/", "644"],
+    ["THIRD-PARTY-LICENSES.md", "usr/share/doc/honeyporter/", "644"],
 ]
 # Installed, but neither enabled nor started (OPS-2b); restarted on upgrade
 # only if it is running.
