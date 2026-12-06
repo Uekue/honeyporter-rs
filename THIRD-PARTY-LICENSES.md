@@ -586,7 +586,7 @@ SOFTWARE.
 
 Used by:
 
-- honeyporter 0.0.0-dev
+- honeyporter 0.1.0
 
 ```text
 MIT License
