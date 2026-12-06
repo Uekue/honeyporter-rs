@@ -1,23 +1,23 @@
 <p align="center"><img src="docs/images/logo.png" alt="honeyporter logo" width="200"></p>
 
-# honeyporter-rs
+# HoneyPorter
 
-honeyporter is a simple TCP honeypot written in Rust. It listens on a configurable set of ports where no real service runs, accepts every incoming TCP connection, closes it immediately and logs it. Its intended use is to block hostile systems with [`fail2ban`](https://github.com/fail2ban/fail2ban): anyone who connects to one of these ports has no legitimate reason to do so.
+HoneyPorter is a simple TCP honeypot written in Rust. It listens on a configurable set of ports where no real service runs, accepts every incoming TCP connection, closes it immediately and logs it. Its intended use is to block hostile systems with [`fail2ban`](https://github.com/fail2ban/fail2ban): anyone who connects to one of these ports has no legitimate reason to do so.
 
 ## How it works
 
 ```
-attacker ──TCP handshake──▶ honeyporter (port N) ──log line──▶ fail2ban ──▶ firewall ban
+attacker ──TCP handshake──▶ HoneyPorter (port N) ──log line──▶ fail2ban ──▶ firewall ban
                                └── close immediately
 ```
 
-1. honeyporter listens on every configured port.
+1. HoneyPorter listens on every configured port.
 2. When a TCP handshake completes, it records source and destination address.
 3. It closes the connection immediately. No data is sent or read.
 4. It writes one log line per connection.
 5. `fail2ban` reads the log and bans the source address.
 
-honeyporter does not ban anyone itself. Banning is left to `fail2ban`.
+HoneyPorter does not ban anyone itself. Banning is left to `fail2ban`.
 
 ## Quick start
 
@@ -48,7 +48,7 @@ On Debian, with the [Debian package](#debian-package) and `fail2ban` installed:
 - One stable, `fail2ban`-friendly log line per connection, labelled `CONN` and always logged
 - One shared log for connections and operational messages, to stdout (e.g. for journald) or to a log file
 - Log file works with `logrotate` (append mode, reopen on `SIGHUP`)
-- Log lines are never dropped: under heavy load, honeyporter accepts new connections more slowly instead of losing log entries
+- Log lines are never dropped: under heavy load, HoneyPorter accepts new connections more slowly instead of losing log entries
 - Configuration via command-line arguments and an optional TOML file
 - Runs as an unprivileged systemd service, also on ports below 1024
 - Debian package, example `fail2ban`, `logrotate` and systemd configuration
@@ -74,7 +74,7 @@ The package installs:
 | `/etc/fail2ban/filter.d/honeyporter.conf`, `/etc/fail2ban/jail.d/honeyporter.conf` | fail2ban filter and jails (both disabled), see [fail2ban integration](#fail2ban-integration) |
 | `/etc/logrotate.d/honeyporter` | logrotate configuration, see [Log file and log rotation](#log-file-and-log-rotation) |
 
-The service is **not** enabled or started on install, because honeyporter needs at least one port. Configure your ports in `/etc/honeyporter/honeyporter.toml` first (see [Configuration](#configuration)), then enable and start it:
+The service is **not** enabled or started on install, because HoneyPorter needs at least one port. Configure your ports in `/etc/honeyporter/honeyporter.toml` first (see [Configuration](#configuration)), then enable and start it:
 
 ```bash
 sudo systemctl enable --now honeyporter
@@ -111,7 +111,7 @@ The package is written to `target/debian/honeyporter_<version>-1_amd64.deb`.
 
 ## Configuration
 
-honeyporter is configured with command-line arguments, a TOML configuration file, or both. Command-line arguments take precedence over values from the file. A port list given with `--port` replaces the `ports` list from the file completely.
+HoneyPorter is configured with command-line arguments, a TOML configuration file, or both. Command-line arguments take precedence over values from the file. A port list given with `--port` replaces the `ports` list from the file completely.
 
 ### Command-line arguments
 
@@ -154,10 +154,10 @@ continue_on_bind_error = false
 
 How the configuration file is found:
 
-- **Without `--config`**, honeyporter reads `/etc/honeyporter/honeyporter.toml` if it exists. If it does not exist, only the command-line arguments are used.
-- **With `--config <PATH>`**, honeyporter reads the given file. If it does not exist or cannot be read, honeyporter exits with an error.
-- Relative paths (e.g. `log_file`) are resolved against the working directory of honeyporter, not against the location of the configuration file. Under systemd the working directory is `/`, so use absolute paths.
-- Unknown keys, invalid values (e.g. a misspelled `log_level`), invalid ports or an empty port list are errors: honeyporter exits with code `2`. For errors in the file, the message names the file and the position of the problem.
+- **Without `--config`**, HoneyPorter reads `/etc/honeyporter/honeyporter.toml` if it exists. If it does not exist, only the command-line arguments are used.
+- **With `--config <PATH>`**, HoneyPorter reads the given file. If it does not exist or cannot be read, HoneyPorter exits with an error.
+- Relative paths (e.g. `log_file`) are resolved against the working directory of HoneyPorter, not against the location of the configuration file. Under systemd the working directory is `/`, so use absolute paths.
+- Unknown keys, invalid values (e.g. a misspelled `log_level`), invalid ports or an empty port list are errors: HoneyPorter exits with code `2`. For errors in the file, the message names the file and the position of the problem.
 
 The default path can be changed at build time with the environment variable `HONEYPORTER_DEFAULT_CONFIG`:
 
@@ -167,15 +167,15 @@ HONEYPORTER_DEFAULT_CONFIG=/usr/local/etc/honeyporter.toml cargo build --release
 
 ### Bind errors
 
-If a port cannot be bound at startup (already in use, missing permission), honeyporter by default exits with an error message and a non-zero exit code. This way, configuration mistakes are noticed immediately.
+If a port cannot be bound at startup (already in use, missing permission), HoneyPorter by default exits with an error message and a non-zero exit code. This way, configuration mistakes are noticed immediately.
 
-With `--continue-on-bind-error` (or `continue_on_bind_error = true`), the port is skipped with a warning and honeyporter continues with the remaining ports. If no port can be bound at all, it still exits with an error.
+With `--continue-on-bind-error` (or `continue_on_bind_error = true`), the port is skipped with a warning and HoneyPorter continues with the remaining ports. If no port can be bound at all, it still exits with an error.
 
 If the configuration file sets `continue_on_bind_error = true`, `--halt-on-bind-error` restores the default behavior for a single run. The two options cannot be combined.
 
 ## Log format
 
-honeyporter writes one shared log for connections and operational messages. Every entry is exactly one line:
+HoneyPorter writes one shared log for connections and operational messages. Every entry is exactly one line:
 
 ```
 <timestamp> <LABEL> [<message>] [<key>=<value> ...]
@@ -206,18 +206,18 @@ The `CONN` line format is a stable interface for `fail2ban` filters. Future vers
 
 ### Startup errors
 
-Errors that occur before the log is set up (invalid configuration, log file cannot be opened) are printed to stderr. honeyporter then exits with code `2` (invalid configuration) or `1` (other startup errors).
+Errors that occur before the log is set up (invalid configuration, log file cannot be opened) are printed to stderr. HoneyPorter then exits with code `2` (invalid configuration) or `1` (other startup errors).
 
 ### Stopping
 
-On `SIGINT` (Ctrl+C) or `SIGTERM` (`systemctl stop`), honeyporter logs `received SIGTERM, shutting down`, stops accepting connections, writes all pending log lines and exits with code `0`. If all listeners stop unexpectedly while running, honeyporter exits with code `1`.
+On `SIGINT` (Ctrl+C) or `SIGTERM` (`systemctl stop`), HoneyPorter logs `received SIGTERM, shutting down`, stops accepting connections, writes all pending log lines and exits with code `0`. If all listeners stop unexpectedly while running, HoneyPorter exits with code `1`.
 
 ### Log file and log rotation
 
-With `--log-file`, honeyporter appends to the given file. It works with both `logrotate` modes:
+With `--log-file`, HoneyPorter appends to the given file. It works with both `logrotate` modes:
 
 - `copytruncate`: works without further configuration.
-- `create` (default): send `SIGHUP` after rotation, and honeyporter reopens the log file. The systemd unit maps `systemctl reload honeyporter` to `SIGHUP`.
+- `create` (default): send `SIGHUP` after rotation, and HoneyPorter reopens the log file. The systemd unit maps `systemctl reload honeyporter` to `SIGHUP`.
 
 [`contrib/logrotate/honeyporter`](contrib/logrotate/honeyporter) rotates `/var/log/honeyporter/*.log` daily in `create` mode and keeps 14 compressed files. The Debian package installs it to `/etc/logrotate.d/honeyporter`; to install it manually:
 
@@ -242,19 +242,19 @@ sudo install -m 644 contrib/logrotate/honeyporter /etc/logrotate.d/honeyporter
 }
 ```
 
-- After rotation, `systemctl reload` makes honeyporter reopen the log file. Lines written in between still go to the rotated file, which is therefore compressed only one rotation later (`delaycompress`). No line is lost.
-- The reload is skipped while the service is stopped; at the next start, honeyporter opens the new file anyway. Errors of a reload while the service runs are reported by `logrotate`.
-- Only needed for a log file: when honeyporter logs to the journal (default), journald handles rotation.
+- After rotation, `systemctl reload` makes HoneyPorter reopen the log file. Lines written in between still go to the rotated file, which is therefore compressed only one rotation later (`delaycompress`). No line is lost.
+- The reload is skipped while the service is stopped; at the next start, HoneyPorter opens the new file anyway. Errors of a reload while the service runs are reported by `logrotate`.
+- Only needed for a log file: when HoneyPorter logs to the journal (default), journald handles rotation.
 
-If the log file cannot be written (e.g. disk full, directory removed), honeyporter keeps accepting connections. It reports the problem once on stderr, writes the affected log lines to stderr instead and tries the file again with every new line; once that works, it reports that the file is writable again.
+If the log file cannot be written (e.g. disk full, directory removed), HoneyPorter keeps accepting connections. It reports the problem once on stderr, writes the affected log lines to stderr instead and tries the file again with every new line; once that works, it reports that the file is writable again.
 
-If the log file is moved or deleted by other means than the `logrotate` setups above, send `SIGHUP` (`systemctl reload honeyporter`) afterwards. Until then, honeyporter keeps writing to the old, no longer visible file, and fail2ban does not see those lines.
+If the log file is moved or deleted by other means than the `logrotate` setups above, send `SIGHUP` (`systemctl reload honeyporter`) afterwards. Until then, HoneyPorter keeps writing to the old, no longer visible file, and fail2ban does not see those lines.
 
 When logging to stdout, `SIGHUP` is ignored.
 
 ## Running as a systemd service
 
-The unit [`contrib/systemd/honeyporter.service`](contrib/systemd/honeyporter.service) runs honeyporter without root privileges. The Debian package installs it; to install it manually:
+The unit [`contrib/systemd/honeyporter.service`](contrib/systemd/honeyporter.service) runs HoneyPorter without root privileges. The Debian package installs it; to install it manually:
 
 ```bash
 sudo install -m 644 contrib/systemd/honeyporter.service /etc/systemd/system/
@@ -276,10 +276,10 @@ What the unit does:
 - `AmbientCapabilities=CAP_NET_BIND_SERVICE`: allows binding ports below 1024; no other capability is available.
 - Logs go to the journal by default. For a log file, set `log_file = "/var/log/honeyporter/honeyporter.log"`: `LogsDirectory=honeyporter` provides this directory, and only the service and root can read or write the file.
 - `systemctl reload honeyporter` sends `SIGHUP`, which reopens the log file (see [Log file and log rotation](#log-file-and-log-rotation)).
-- On failure, e.g. when a port is in use, systemd restarts honeyporter after 10 seconds. An invalid configuration (exit code `2`) is not restarted; fix it and start the service again.
+- On failure, e.g. when a port is in use, systemd restarts HoneyPorter after 10 seconds. An invalid configuration (exit code `2`) is not restarted; fix it and start the service again.
 - Sandboxing: read-only file system except the log directory, no access to home directories, devices or kernel settings, only IPv4/IPv6 sockets, system call filter. `systemd-analyze security honeyporter` rates the unit `1.4 OK`.
 
-When you run honeyporter manually and want to use ports below 1024, either run it as root or grant the capability to the binary:
+When you run HoneyPorter manually and want to use ports below 1024, either run it as root or grant the capability to the binary:
 
 ```bash
 sudo setcap cap_net_bind_service=+ep /usr/bin/honeyporter
@@ -289,7 +289,7 @@ sudo setcap cap_net_bind_service=+ep /usr/bin/honeyporter
 
 [`contrib/fail2ban/`](contrib/fail2ban/) contains a filter and a jail configuration with two jails, tested with fail2ban 1.1. The Debian package installs them to `/etc/fail2ban/filter.d/` and `/etc/fail2ban/jail.d/` with both jails disabled; otherwise copy them there. Enable the jail that matches your log setup:
 
-| Jail | honeyporter logs to | fail2ban reads |
+| Jail | HoneyPorter logs to | fail2ban reads |
 |---|---|---|
 | `honeyporter` | stdout (default, systemd service) | journald entries of `honeyporter.service` |
 | `honeyporter-file` | log file (`--log-file`) | `/var/log/honeyporter/*.log` |
@@ -331,10 +331,10 @@ failregex-file    = ^\s?CONN src_ip=<ADDR> src_port=\d+ dst_ip=\S+ dst_port=\d+(
 failregex-journal = ^\S+ [^\s\[]+(?:\[\d+\])?: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z CONN src_ip=<ADDR> src_port=\d+ dst_ip=\S+ dst_port=\d+(?: |$)
 ```
 
-> **Warning: only trust log lines written by honeyporter itself.** Whoever can write a `CONN` line can get any address banned, including your own.
+> **Warning: only trust log lines written by HoneyPorter itself.** Whoever can write a `CONN` line can get any address banned, including your own.
 >
 > - journald: the filter selects entries by `_SYSTEMD_UNIT=honeyporter.service`, a field set by journald that other processes cannot forge. Never match on `SYSLOG_IDENTIFIER=honeyporter` instead: any local user can write journal entries with that identifier (`logger -t honeyporter ...`).
-> - Log file: the file and its directory must only be writable by honeyporter. The systemd unit ensures this (`DynamicUser=yes` with `LogsDirectory=honeyporter`).
+> - Log file: the file and its directory must only be writable by HoneyPorter. The systemd unit ensures this (`DynamicUser=yes` with `LogsDirectory=honeyporter`).
 
 ### Docker
 
@@ -354,7 +354,7 @@ Then restart fail2ban with `systemctl restart fail2ban`: a reload cannot change 
   sudo nft add table inet f2b-check && sudo nft add chain inet f2b-check c '{ type filter hook prerouting priority -150; }' && sudo nft add rule inet f2b-check c reject; echo $?; sudo nft delete table inet f2b-check
   ```
   If adding the rule fails (non-zero exit code), add `blocktype = drop` to the `[Init]` section.
-- To change only the honeyporter jail instead, set the commented line `banaction = %(banaction_allports)s[blocktype=drop, table=f2b-honeyporter, chain_hook=prerouting, chain_priority=-150]` of the jail in `honeyporter.local`. It uses its own table, because the other jails share the default chain on the `input` hook.
+- To change only the HoneyPorter jail instead, set the commented line `banaction = %(banaction_allports)s[blocktype=drop, table=f2b-honeyporter, chain_hook=prerouting, chain_priority=-150]` of the jail in `honeyporter.local`. It uses its own table, because the other jails share the default chain on the `input` hook.
 
 ## Limitations
 

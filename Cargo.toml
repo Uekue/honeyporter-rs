@@ -29,7 +29,7 @@ tokio = { version = "1.54.1", default-features = false, features = ["sync"] }
 section = "net"
 priority = "optional"
 extended-description = """\
-honeyporter listens on a configurable set of TCP ports, closes every \
+HoneyPorter listens on a configurable set of TCP ports, closes every \
 connection right after the TCP handshake and logs it. fail2ban reads the log \
 and bans the source address. The package installs a systemd unit, which is \
 neither enabled nor started: configure the ports in \

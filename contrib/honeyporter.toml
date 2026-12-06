@@ -1,7 +1,7 @@
-# honeyporter configuration file.
+# HoneyPorter configuration file.
 #
-# honeyporter reads this file at startup. Command-line arguments override its
-# values. Unknown keys and invalid values are errors: honeyporter exits with
+# HoneyPorter reads this file at startup. Command-line arguments override its
+# values. Unknown keys and invalid values are errors: HoneyPorter exits with
 # code 2 and names the position of the problem. Apply changes with
 #   sudo systemctl restart honeyporter
 #
@@ -9,7 +9,7 @@
 # (see /etc/fail2ban/jail.d/honeyporter.conf), so never use ports of real
 # services on this host.
 
-# Ports to listen on (1-65535, no duplicates). Required: honeyporter does not
+# Ports to listen on (1-65535, no duplicates). Required: HoneyPorter does not
 # start without at least one port. Ports below 1024 work with the systemd unit
 # (CAP_NET_BIND_SERVICE).
 # ports = [23, 2323, 3389]

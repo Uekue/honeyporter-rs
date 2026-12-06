@@ -12,7 +12,7 @@ Status: the binary is implemented (M1 issues #3–#11, #17); packaging is in pro
 Intended flow (source: `README.md`):
 
 ```
-attacker host ──TCP SYN/ACK handshake──▶ honeyporter listener (port N)
+attacker host ──TCP SYN/ACK handshake──▶ HoneyPorter listener (port N)
                                             │ accept()
                                             ├─▶ log line (peer IP, port, …)  ──▶ log sink ──▶ fail2ban filter/jail ──▶ firewall ban
                                             └─▶ close connection immediately

@@ -1,4 +1,4 @@
-//! Simple load test for honeyporter: opens many TCP connections in parallel
+//! Simple load test for HoneyPorter: opens many TCP connections in parallel
 //! and waits for each to be closed by the server.
 //!
 //! ```text

@@ -1,9 +1,9 @@
 <!-- project-onboarding: as-of=2026-12-01 commit=22c6a01 -->
-# honeyporter-rs
+# HoneyPorter (honeyporter-rs)
 
 Simple TCP honeypot written in Rust (crate/binary name `honeyporter`). It accepts TCP connections on a configurable set of ports, closes them immediately and logs every connection, so that hostile hosts can be banned with `fail2ban` (source: `README.md`, `Cargo.toml` `description`).
 
-**Project state:** implementation of milestone M1 (GitHub milestone `M1 - Basic Functionality`, issues #3–#17). Done: CLI (#3), shared logging (#17), config file (#4), `CONN` events (#5), listeners (#6), bind error modes (#7), log rotation (#8), graceful shutdown (#9), accept error hardening and load test (#10), fail2ban filter and jails (#11), systemd unit (#12), logrotate config (#13), Debian package (#14) – honeyporter is functional. In progress: user docs and man page (#15). Next: release (#16).
+**Project state:** implementation of milestone M1 (GitHub milestone `M1 - Basic Functionality`, issues #3–#17). Done: CLI (#3), shared logging (#17), config file (#4), `CONN` events (#5), listeners (#6), bind error modes (#7), log rotation (#8), graceful shutdown (#9), accept error hardening and load test (#10), fail2ban filter and jails (#11), systemd unit (#12), logrotate config (#13), Debian package (#14) – HoneyPorter is functional. In progress: user docs and man page (#15). Next: release (#16).
 
 ## Stack
 - Rust, edition 2024, MSRV 1.85 (`Cargo.toml` `rust-version`). Do not use language/std features newer than 1.85. No `rust-toolchain.toml`.
@@ -57,6 +57,7 @@ No CI configuration exists (no `.github/`), so nothing enforces fmt/clippy/tests
 - Code must be clippy-clean – reference: `CONTRIBUTING.md` §3
 - Document public APIs with Rustdoc `///` comments – reference: `CONTRIBUTING.md` §3
 - Add or update tests with behavior changes – reference: `CONTRIBUTING.md` §3
+- Name: "HoneyPorter" in prose (docs, comments, help texts, unit `Description=`); `honeyporter` wherever it is typed or an identifier: binary, crate, Debian package, man page title, paths, systemd unit, fail2ban jail/filter names, commands, runtime log messages (`starting honeyporter <version>`); the repository is `honeyporter-rs` – decided by user
 - Commit messages: `<Imperative summary>`; on an issue-related branch the `#<issue> ` prefix is mandatory, e.g. `#1 Add default main function` – decided by user
 - Commits authored with Claude end with the trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>` – never name a model (no "Opus", "Sonnet", version numbers); this overrides any default attribution – decided by user
 - Branch per issue: `M<milestone>/#<issue>_<snake_case_topic>` (e.g. `M1/#1_project_setup`); `feature/<name>` from `CONTRIBUTING.md` is only for external contributors – decided by user

@@ -1,6 +1,6 @@
-# Contributing to honeyporter-rs
+# Contributing to HoneyPorter
 
-Thank you for your interest in contributing to the **honeyporter-rs** project! We welcome contributions from everyone. This document will help you get started.
+Thank you for your interest in contributing to the **HoneyPorter** project! We welcome contributions from everyone. This document will help you get started.
 
 ## 🧰 How to Contribute
 
