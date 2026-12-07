@@ -1,4 +1,4 @@
-# systemd unit for honeyporter.
+# systemd unit for HoneyPorter.
 #
 # Install to /etc/systemd/system/ (the Debian package installs it to
 # /usr/lib/systemd/system/). Configure the ports in
@@ -12,7 +12,7 @@
 #   ExecStart=/usr/local/bin/honeyporter
 
 [Unit]
-Description=honeyporter TCP honeypot
+Description=HoneyPorter TCP honeypot
 Documentation=https://github.com/Uekue/honeyporter-rs
 After=network.target
 

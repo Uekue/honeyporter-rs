@@ -1,14 +1,33 @@
 [package]
 name = "honeyporter"
-version = "0.0.0-dev"
+version = "0.1.0+dev"
 edition = "2024"
 rust-version = "1.85"
 authors = ["Florian Penn <uekue1@googlemail.com>"]
-description = "Simple HoneyPot to log full TCP handshakes"
+description = "Minimal TCP honeypot that logs every connection for fail2ban"
 repository = "https://github.com/Uekue/honeyporter-rs/"
 license = "MIT OR Apache-2.0"
-keywords = ["honeypot", "tcp"]
+keywords = ["honeypot", "fail2ban", "tcp", "intrusion-detection", "port-scan"]
 categories = ["command-line-utilities", "network-programming", "security"]
+# Crate contents: listed explicitly, because cargo cannot read this
+# repository (SHA-256 object format) and would otherwise ignore .gitignore.
+# Cargo.toml and Cargo.lock are always included.
+include = [
+    "/src/",
+    "/tests/",
+    "/examples/",
+    "/contrib/",
+    "/docs/man/",
+    "/docs/load-test.md",
+    "/docs/images/logo.png",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/CONTRIBUTING.md",
+    "/CODE_OF_CONDUCT.md",
+    "/LICENSE-MIT",
+    "/LICENSE-APACHE",
+    "/THIRD-PARTY-LICENSES.md",
+]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
@@ -29,7 +48,7 @@ tokio = { version = "1.54.1", default-features = false, features = ["sync"] }
 section = "net"
 priority = "optional"
 extended-description = """\
-honeyporter listens on a configurable set of TCP ports, closes every \
+HoneyPorter listens on a configurable set of TCP ports, closes every \
 connection right after the TCP handshake and logs it. fail2ban reads the log \
 and bans the source address. The package installs a systemd unit, which is \
 neither enabled nor started: configure the ports in \
@@ -49,6 +68,7 @@ assets = [
     ["CHANGELOG.md", "usr/share/doc/honeyporter/", "644"],
     ["LICENSE-MIT", "usr/share/doc/honeyporter/", "644"],
     ["LICENSE-APACHE", "usr/share/doc/honeyporter/", "644"],
+    ["THIRD-PARTY-LICENSES.md", "usr/share/doc/honeyporter/", "644"],
 ]
 # Installed, but neither enabled nor started (OPS-2b); restarted on upgrade
 # only if it is running.

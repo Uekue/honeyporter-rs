@@ -1,4 +1,4 @@
-//! honeyporter: a simple TCP honeypot that logs connections for fail2ban.
+//! HoneyPorter: a simple TCP honeypot that logs connections for fail2ban.
 
 mod cli;
 mod config;

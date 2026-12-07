@@ -45,7 +45,7 @@ impl Drop for TempDir {
 }
 
 /// Returns a port that is free right now. Another process could take it
-/// before honeyporter binds it; that is unlikely enough for a test.
+/// before HoneyPorter binds it; that is unlikely enough for a test.
 pub fn free_port() -> u16 {
     TcpListener::bind("0.0.0.0:0")
         .unwrap()
@@ -54,7 +54,7 @@ pub fn free_port() -> u16 {
         .port()
 }
 
-/// Starts honeyporter on `port` with an empty config file (so that a config
+/// Starts HoneyPorter on `port` with an empty config file (so that a config
 /// file at the default path does not affect the test) and `args`.
 pub fn start(dir: &TempDir, port: u16, args: &[&str]) -> Child {
     let config = dir.file("honeyporter.toml");
@@ -112,7 +112,7 @@ pub fn stderr(child: &mut Child) -> String {
 ///
 /// After the first `listening on` line, the thread stops reading until `gate`
 /// is released (or dropped). Meanwhile the stdout pipe fills up and the
-/// following lines stay in honeyporter's log queue.
+/// following lines stay in HoneyPorter's log queue.
 pub fn stdout_lines(child: &mut Child, gate: Receiver<()>) -> Receiver<String> {
     let stdout = BufReader::new(child.stdout.take().unwrap());
     let (sender, receiver) = mpsc::channel();
@@ -133,7 +133,7 @@ pub fn stdout_lines(child: &mut Child, gate: Receiver<()>) -> Receiver<String> {
     receiver
 }
 
-/// Connects to honeyporter and reads until it closes the connection, so the
+/// Connects to HoneyPorter and reads until it closes the connection, so the
 /// connection has been accepted and logged. Returns the client address.
 pub fn connect(port: u16) -> SocketAddr {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();

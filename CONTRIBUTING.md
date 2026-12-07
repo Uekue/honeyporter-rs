@@ -1,6 +1,6 @@
-# Contributing to honeyporter-rs
+# Contributing to HoneyPorter
 
-Thank you for your interest in contributing to the **honeyporter-rs** project! We welcome contributions from everyone. This document will help you get started.
+Thank you for your interest in contributing to the **HoneyPorter** project! We welcome contributions from everyone. This document will help you get started.
 
 ## 🧰 How to Contribute
 
@@ -55,6 +55,10 @@ git push origin feature/your-feature-name
 
 2. Open a Pull Request on GitHub against the `main` branch
 3. Provide a description of the changes and any relevant issue numbers
+
+## ⚖️ License
+
+HoneyPorter is licensed under either of the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)) or the MIT license ([LICENSE-MIT](LICENSE-MIT)), at your option. Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above (MIT OR Apache-2.0), without any additional terms or conditions.
 
 ## 🙌 Code of Conduct
 

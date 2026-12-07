@@ -1,4 +1,4 @@
-//! End-to-end test: honeyporter keeps accepting connections after `accept`
+//! End-to-end test: HoneyPorter keeps accepting connections after `accept`
 //! errors (NFR-2a).
 //!
 //! The error is produced for real: `prlimit` lowers the open file limit of the

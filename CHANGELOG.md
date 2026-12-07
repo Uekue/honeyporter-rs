@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [unreleased]
 
+## [0.1.0] - 2026-12-06
+
 ### Added
 - Basic project setup
 - Command-line options `--port`, `--continue-on-bind-error`, `--halt-on-bind-error`, `--log-file`, `--config` and `-v`/`-q` for the log level; invalid port lists (empty, port `0`, duplicates) abort with exit code 2 (#3)
@@ -19,8 +21,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Load test client (`examples/load_test.rs`) and procedure with results in `docs/load-test.md` (#10)
 - Example `fail2ban` filter and jails in `contrib/fail2ban/` for journald and log file; the filter only matches `CONN` lines and the journald jail only trusts entries of `honeyporter.service`; commented ban actions drop packets silently or also block Docker containers (#11)
 - systemd unit `contrib/systemd/honeyporter.service`: runs as a temporary unprivileged user (`DynamicUser=yes`) that may bind ports below 1024 (`CAP_NET_BIND_SERVICE`), provides `/var/log/honeyporter/` for the log file, reopens the log file on `systemctl reload`, restarts on failure except for an invalid configuration (exit code 2) and restricts the service with systemd sandboxing options (#12)
-- Example `logrotate` configuration `contrib/logrotate/honeyporter`: daily rotation of `/var/log/honeyporter/*.log` in `create` mode, 14 compressed files; reloads honeyporter after rotation only while the service is running (#13)
+- Example `logrotate` configuration `contrib/logrotate/honeyporter`: daily rotation of `/var/log/honeyporter/*.log` in `create` mode, 14 compressed files; reloads HoneyPorter after rotation only while the service is running (#13)
 - Debian package built with `cargo deb`: binary, systemd unit (neither enabled nor started on install), commented configuration template `/etc/honeyporter/honeyporter.toml` without active ports, fail2ban filter and disabled jails in `/etc/fail2ban/`, logrotate configuration; `purge` also removes the log files (#14)
 - Man page `honeyporter(1)`, generated from the command-line definition and installed by the Debian package; README quick start (#15)
+- Crate metadata and contents for crates.io; licenses of all dependencies in `THIRD-PARTY-LICENSES.md`, installed by the Debian package; license terms for contributions (#16)
 
-[unreleased]: https://github.com/Uekue/honeyporter-rs/tree/main
+[unreleased]: https://github.com/Uekue/honeyporter-rs/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Uekue/honeyporter-rs/releases/tag/v0.1.0

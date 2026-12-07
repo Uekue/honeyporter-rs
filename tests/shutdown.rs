@@ -15,7 +15,7 @@ use common::*;
 #[test]
 fn sigterm_flushes_every_queued_line_and_exits_with_zero() {
     // Far more lines than fit into the stdout pipe buffer (64 KiB on Linux),
-    // but fewer than the log queue holds (10 000), so honeyporter does not
+    // but fewer than the log queue holds (10 000), so HoneyPorter does not
     // block on backpressure.
     const CONNECTIONS: usize = 2_000;
     let dir = TempDir::new();

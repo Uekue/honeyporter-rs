@@ -34,7 +34,7 @@ pub fn spawn_sighup_handler(reopen: Option<ReopenHandle>) -> io::Result<()> {
     Ok(())
 }
 
-/// Handlers for the signals that stop honeyporter: `SIGINT` (Ctrl+C) and
+/// Handlers for the signals that stop HoneyPorter: `SIGINT` (Ctrl+C) and
 /// `SIGTERM` (`systemctl stop`).
 ///
 /// Install them early: from then on, these signals no longer terminate the

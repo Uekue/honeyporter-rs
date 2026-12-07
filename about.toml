@@ -1,0 +1,16 @@
+# cargo-about configuration for THIRD-PARTY-LICENSES.md (template: about.hbs).
+# Regenerate after every change of Cargo.lock:
+#   cargo fetch --locked && cargo about generate --locked --offline -o THIRD-PARTY-LICENSES.md about.hbs
+# (cargo fetch downloads the crates of all platforms, which cargo metadata
+# needs; cargo-about itself then runs offline.)
+# Only these licenses are accepted; a dependency under any other license makes
+# the command fail and needs a review first.
+accepted = ["MIT", "Apache-2.0", "Unicode-3.0"]
+# Only crates that end up in the distributed binary (or build it).
+ignore-dev-dependencies = true
+# HoneyPorter runs on Linux only; crates for other platforms are never built.
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "armv7-unknown-linux-gnueabihf",
+]
