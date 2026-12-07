@@ -650,7 +650,7 @@ Used by:
 - itoa 1.0.19
 - lazy_static 1.5.1
 - once_cell 1.21.4
-- pin-project-lite 0.2.18
+- pin-project-lite 0.2.19
 - proc-macro2 1.0.107
 - quote 1.0.47
 - serde 1.0.229
